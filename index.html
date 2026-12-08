@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="STRANGER - Meet as strangers, connect as friends.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="STRANGER">
+  <title>STRANGER</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="style.css?v=20261252">
+  <link rel="manifest" href="./manifest.json">
+</head>
+
+<body>
+<main class="app">
+
+  <!-- ==================================================
+       HALAMAN 1: LOGIN & DAFTAR
+  ================================================== -->
+  <section id="authScreen" class="screen auth-screen active" aria-label="Sign in or Sign up STRANGER">
+    <div class="auth-shell editorial-auth-shell">
+      <header class="editorial-auth-top">
+        <div class="brand-mark auth-brand-mark">
+          <div class="brand-icon small" aria-hidden="true">
+            <svg class="logo-mark-svg" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+              <rect width="512" height="512" rx="112" fill="#0d1018" />
+              <rect x="42" y="42" width="428" height="428" rx="88" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="4" />
+              <circle cx="408" cy="104" r="10" fill="#34d399" />
+              <g fill="#f8fafc">
+                <rect x="198" y="106" width="38" height="38" rx="8" />
+                <rect x="244" y="106" width="38" height="38" rx="8" />
+                <rect x="290" y="106" width="38" height="38" rx="8" />
+                <rect x="336" y="106" width="38" height="38" rx="8" fill="#60a5fa" />
+                <rect x="152" y="152" width="38" height="38" rx="8" />
+                <rect x="152" y="198" width="38" height="38" rx="8" />
+                <rect x="198" y="244" width="38" height="38" rx="8" />
+                <rect x="244" y="244" width="38" height="38" rx="8" />
+                <rect x="290" y="244" width="38" height="38" rx="8" />
+                <rect x="336" y="290" width="38" height="38" rx="8" />
+                <rect x="336" y="336" width="38" height="38" rx="8" />
+                <rect x="152" y="382" width="38" height="38" rx="8" fill="#60a5fa" />
+                <rect x="198" y="382" width="38" height="38" rx="8" />
+                <rect x="244" y="382" width="38" height="38" rx="8" />
+                <rect x="290" y="382" width="38" height="38" rx="8" />
+              </g>
+            </svg>
+          </div>
+          <span>STRANGER</span>
+        </div>
+        <span class="editorial-tag">ZERO EMAIL</span>
+      </header>
+
+      <div class="auth-hero editorial-auth-hero">
+        <p class="auth-kicker">MEET AS STRANGERS · STAY AS FRIENDS</p>
+        <h1 class="auth-title">
+          Meet someone new.<br>
+          <span>Stay unknown.</span>
+        </h1>
+        <p class="auth-subtitle">
+          Enter 1-on-1 random chats or the 24/7 Global Room with a single generated ID—no email or phone required.
+        </p>
+
+        <div class="auth-switch-row" aria-label="Choose Log In or Sign Up">
+          <button
+            id="showRegisterTabBtn"
+            class="auth-switch-btn auth-btn-solid"
+            type="button"
+            aria-haspopup="dialog"
+          >
+            Create ID
+          </button>
+          <button
+            id="showLoginTabBtn"
+            class="auth-switch-btn auth-btn-outline"
+            type="button"
+            aria-haspopup="dialog"
+          >
+            Sign In with ID
+          </button>
+        </div>
+      </div>
+
+      <footer class="home-footer auth-footer">
+        <div class="footer-copy">© 2026 STRANGER. All rights reserved.</div>
+      </footer>
+    </div>
+  </section>
+
+  <!-- POPUP MODAL LOGIN & DAFTAR -->
+  <div id="authModal" class="app-modal auth-modal" hidden>
+    <div class="modal-backdrop" data-auth-modal-close="true"></div>
+
+    <div class="modal-box auth-modal-box" role="dialog" aria-modal="true" aria-label="Sign in or Sign up STRANGER">
+      <div class="auth-card"><div class="sheet-handle" aria-hidden="true"></div>
+        <button
+          id="authModalCloseBtn"
+          class="modal-close auth-modal-close"
+          type="button"
+          aria-label="Close modal"
+        >×</button>
+
+        <!-- PANEL LOGIN -->
+        <form id="loginIdForm" class="auth-panel" autocomplete="on" hidden>
+          <div class="auth-panel-head">
+            <h2>Welcome back.</h2>
+            <span>Sign in with your STRANGER ID and password.</span>
+          </div>
+
+          <div class="sheet-input-group">
+            <div class="sheet-input-cell">
+              <label class="auth-label" for="loginIdInput">Profile ID</label>
+              <input
+                id="loginIdInput"
+                class="auth-input full-width"
+                type="text"
+                placeholder="e.g. str-k9m4x2"
+                maxlength="14"
+                autocomplete="username"
+                required
+              >
+            </div>
+            <div class="sheet-input-cell">
+              <label class="auth-label" for="loginPasswordInput">Password</label>
+              <div class="auth-input-row">
+                <input
+                  id="loginPasswordInput"
+                  class="auth-input"
+                  type="password"
+                  placeholder="Enter password"
+                  maxlength="64"
+                  autocomplete="current-password"
+                  required
+                >
+                <button
+                  id="toggleLoginPassBtn"
+                  class="auth-secondary-btn password-toggle-btn icon-only-btn"
+                  type="button"
+                  aria-label="Show password"
+                  title="Show password"
+                >
+                  <svg class="btn-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button
+            id="loginSubmitBtn"
+            class="auth-primary-btn full-width"
+            type="submit"
+          >
+            Log In
+          </button>
+
+          <div id="savedIdsBox" class="saved-ids-box" hidden>
+            <span class="saved-ids-label">Saved IDs on this device:</span>
+            <div id="savedIdsList" class="saved-ids-list"></div>
+          </div>
+        </form>
+
+        <!-- PANEL DAFTAR -->
+        <form id="registerProfileForm" class="auth-panel" autocomplete="off" hidden>
+          <div class="auth-panel-head">
+            <h2>Create ID &amp; Profile</h2>
+            <span>Unique auto-generated identity</span>
+          </div>
+
+          <div class="signup-identity-strip">
+            <div class="avatar-tap-wrap" id="regAvatarTapWrap">
+              <div class="avatar-preview-circle" id="regAvatarPreviewWrap">
+                <img id="regAvatarPreview" alt="Profile photo preview" hidden>
+                <span id="regAvatarFallback" class="avatar-fallback">◈</span>
+              </div>
+              <input
+                type="file"
+                id="regAvatarInput"
+                accept="image/jpeg,image/png,image/webp"
+                hidden
+              >
+              <button
+                id="regPickAvatarBtn"
+                class="avatar-badge-cam"
+                type="button"
+                aria-label="Choose profile photo"
+                title="Choose profile photo"
+              >
+                <svg class="badge-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              </button>
+              <button
+                id="regClearAvatarBtn"
+                class="avatar-badge-remove"
+                type="button"
+                aria-label="Remove photo"
+                title="Remove photo"
+                hidden
+              >
+                <svg class="badge-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+              </button>
+            </div>
+
+            <div class="signup-id-box">
+              <label class="auth-label" for="registerGeneratedId">Your Random ID</label>
+              <div class="clean-id-row">
+                <span class="clean-id-left">
+                  <span class="online-dot" aria-hidden="true"></span>
+                  <code id="registerGeneratedId" class="clean-id-code">str-......</code>
+                </span>
+                <button
+                  id="rerollIdBtn"
+                  class="clean-reroll-btn"
+                  type="button"
+                  aria-label="Regenerate ID"
+                  title="Regenerate ID"
+                >
+                  <svg class="btn-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet-input-group">
+            <div class="sheet-input-cell">
+              <label class="auth-label" for="regDisplayNameInput">Display Name (max 30 chars)</label>
+              <input
+                id="regDisplayNameInput"
+                class="auth-input full-width"
+                type="text"
+                maxlength="30"
+                placeholder="Optional, e.g. Alex"
+              >
+            </div>
+            <div class="sheet-input-cell">
+              <label class="auth-label" for="regPasswordInput">Password (min 6 chars)</label>
+              <div class="auth-input-row">
+                <input
+                  id="regPasswordInput"
+                  class="auth-input"
+                  type="password"
+                  minlength="6"
+                  maxlength="64"
+                  placeholder="Create your password"
+                  autocomplete="new-password"
+                  required
+                >
+                <button
+                  id="toggleRegPassBtn"
+                  class="auth-secondary-btn password-toggle-btn icon-only-btn"
+                  type="button"
+                  aria-label="Show password"
+                  title="Show password"
+                >
+                  <svg class="btn-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="sheet-input-cell">
+              <label class="auth-label" for="regBioInput">Bio (max 140 chars)</label>
+              <textarea
+                id="regBioInput"
+                class="auth-textarea"
+                rows="2"
+                maxlength="140"
+                placeholder="A short note about yourself..."
+              ></textarea>
+            </div>
+          </div>
+
+          <button
+            id="registerSubmitBtn"
+            class="auth-primary-btn full-width"
+            type="submit"
+          >
+            Create Account
+          </button>
+        </form>
+
+        <div id="authStatus" class="status auth-status" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================
+       HALAMAN 2: HUB FITUR & PROFIL
+  ================================================== -->
+  <section id="hubScreen" class="screen hub-screen" aria-label="Home & Profile">
+    <div class="home hub-shell">
+      <div class="home-ambient" aria-hidden="true">
+        <span class="ambient-orb orb-one"></span>
+        <span class="ambient-orb orb-two"></span>
+        <span class="ambient-orb orb-three"></span>
+      </div>
+
+      <header class="hub-topbar">
+        <form id="hubSearchForm" class="hub-id-search-form" role="search">
+          <input
+            id="hubSearchInput"
+            type="search"
+            maxlength="32"
+            placeholder="Find friend by ID (str-...)..."
+            autocomplete="off"
+            aria-label="Find friend by ID"
+          >
+          <button id="hubSearchBtn" class="hub-search-submit" type="submit" aria-label="Search ID">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/>
+              <path d="m20 20-3.5-3.5"/>
+            </svg>
+          </button>
+        </form>
+        <span class="hub-access-badge">ID ACCESS</span>
+      </header>
+
+      <div class="hub-body">
+        <!-- KARTU PROFIL AKTIF + PENSIL & PENGATURAN -->
+        <section class="profile-summary-card" aria-label="Active Profile">
+          <div class="profile-card-actions">
+            <button
+              id="openEditProfileBtn"
+              class="edit-profile-icon-btn"
+              type="button"
+              aria-label="Edit Profile"
+              title="Edit Profile"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 20h9"/>
+                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+              </svg>
+            </button>
+
+            <button
+              id="openSettingsBtn"
+              class="hub-settings-btn"
+              type="button"
+              aria-label="Settings"
+              title="Settings"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3.2"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              </svg>
+            </button>
+          </div>
+
+          <div class="profile-summary-top">
+            <div class="avatar-preview-circle large" id="hubAvatarWrap">
+              <img id="hubAvatarImg" alt="Profile photo" hidden>
+              <span id="hubAvatarFallback" class="avatar-fallback">◈</span>
+            </div>
+
+            <div class="profile-summary-meta">
+              <div class="profile-name-row">
+                <h2 id="hubDisplayName" class="hub-display-name">Anonymous</h2>
+                <button id="copyProfileIdBtn" class="id-chip-btn" type="button" title="Copy ID">
+                  <code id="hubProfileId">-</code>
+                </button>
+              </div>
+              <p id="hubBioText" class="hub-bio-text">No bio yet.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- KARTU STATISTIK PROFIL: PENGIKUT, MENGIKUTI, SUKA -->
+        <section class="profile-stats-card" aria-label="Profile Stats">
+          <div class="profile-stat-item">
+            <strong id="hubFollowersCount" class="profile-stat-value">0</strong>
+            <span class="profile-stat-label">Followers</span>
+          </div>
+          <div class="profile-stat-item">
+            <strong id="hubFollowingCount" class="profile-stat-value">0</strong>
+            <span class="profile-stat-label">Following</span>
+          </div>
+          <div class="profile-stat-item">
+            <strong id="hubLikesCount" class="profile-stat-value">0</strong>
+            <span class="profile-stat-label">Likes</span>
+          </div>
+        </section>
+
+        <div class="hub-friends-bar" aria-label="Friend Chat and Requests">
+          <button id="friendsHubBtn" class="hub-friend-chat-btn" type="button">
+            <svg class="btn-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>Friend Chat</span>
+            <span id="friendsUnreadDot" class="hub-notif-count" aria-label="Unread chats" hidden>0</span>
+          </button>
+          <button id="friendRequestsHubBtn" class="hub-friend-notif-btn" type="button" aria-label="Followers & Follow back" title="Followers & Follow back">
+            <svg class="btn-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="friendsNotifBadge" class="hub-notif-count" hidden>0</span>
+          </button>
+        </div>
+
+        <!-- DAFTAR FITUR DI HALAMAN 2 -->
+        <div class="mode-options hub-modes">
+          <div id="strangerChatCard" class="stranger-chat-card">
+            <button id="startBtn" class="mode-btn chat-mode" type="button">
+              <span class="mode-info">
+                <span class="mode-icon" aria-hidden="true">
+                  <svg class="stranger-idle-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                  </svg>
+                  <span class="search-radar-dot"></span>
+                  <span class="search-radar-ring"></span>
+                </span>
+                <span class="mode-text">
+                  <strong>STRANGER CHAT</strong>
+                  <small>Anonymous random chat</small>
+                </span>
+              </span>
+              <span class="mode-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <!-- ANIMASI MENCARI & TOMBOL BATAL DI DALAM KOTAK STRANGER CHAT -->
+            <div id="searchInsideBox" class="search-inside-box" hidden>
+              <div class="search-inside-top">
+                <div class="search-wave-loader" aria-hidden="true">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </div>
+                <span id="searchTipText" class="search-tip-text">
+                  Looking for someone...
+                </span>
+              </div>
+
+              <div class="search-inside-bottom">
+                <span id="searchElapsedText" class="search-elapsed-text">0s</span>
+                <button
+                  id="cancelSearchBtn"
+                  class="cancel-search-btn inside-cancel-btn"
+                  type="button"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TOMBOL MASUK KEMBALI KE CHAT YANG SEDANG BERJALAN -->
+          <button id="resumeActiveChatBtn" class="mode-btn resume-chat-btn" type="button" hidden>
+            <span class="mode-info">
+              <span class="mode-icon" aria-hidden="true">↩</span>
+              <span class="mode-text">
+                <strong>RESUME ACTIVE CHAT</strong>
+                <small>Return to your ongoing conversation</small>
+              </span>
+            </span>
+            <span class="mode-arrow" aria-hidden="true">→</span>
+          </button>
+
+          <button id="videoComingSoonBtn" class="mode-btn coming-soon-mode" type="button" disabled>
+            <span class="mode-info">
+              <span class="mode-icon" aria-hidden="true">▶</span>
+              <span class="mode-text">
+                <strong>STRANGER VIDEO</strong>
+                <small>Video feed</small>
+              </span>
+            </span>
+            <span class="coming-soon-badge">COMING SOON</span>
+          </button>
+
+          <button id="globalChatBtn" class="mode-btn" type="button">
+            <span class="mode-info">
+              <span class="mode-icon" aria-hidden="true">#</span>
+              <span class="mode-text">
+                <strong>STRANGER CHAT GLOBAL</strong>
+                <small>Shared room for all users</small>
+              </span>
+            </span>
+            <span class="global-btn-trailing">
+              <span id="globalTagBadge" class="global-tag-badge" hidden>0</span>
+              <span class="mode-arrow" aria-hidden="true">→</span>
+            </span>
+          </button>
+
+
+        </div>
+
+        <div id="homeStatus" class="status home-status-toast" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="home-footer">
+        <div class="footer-copy">
+          © 2026 STRANGER. All rights reserved.
+        </div>
+
+        <div class="footer-slogan">
+          MEET AS STRANGERS · STAY AS FRIENDS
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================================================
+       HALAMAN 3: RUANG FITUR (CHAT SCREEN)
+  ================================================== -->
+  <!-- ==================================================
+       HALAMAN FRIENDS & PERMINTAAN PERTEMANAN
+  ================================================== -->
+  <section id="friendsScreen" class="screen" aria-label="Friends and Requests">
+    <header class="chat-header">
+      <div class="chat-header-left">
+        <button
+          id="friendsBackToHubBtn"
+          class="chat-back-btn"
+          type="button"
+          aria-label="Back to home"
+          title="Back"
+        >
+          ←
+        </button>
+        <div class="chat-brand-text">
+          <h2 id="friendsScreenTitle">Friends</h2>
+        </div>
+      </div>
+    </header>
+
+    <div class="friends-screen-body">
+      <div id="friendsStoriesTray" class="stories-tray" aria-label="Friend Stories"></div>
+      <div class="friends-tabs-bar">
+        <button type="button" id="friendsTabChatsBtn" class="friends-tab-btn is-active" data-friends-screen-tab="chats">
+          Chats (0)
+        </button>
+        <button type="button" id="friendsTabRequestsBtn" class="friends-tab-btn" data-friends-screen-tab="requests">
+          Requests (0)
+        </button>
+      </div>
+
+      <div id="friendsScreenList" class="friends-screen-list"></div>
+    </div>
+  </section>
+
+  <section id="chatScreen" class="screen">
+
+    <header class="chat-header">
+      <div class="chat-header-left">
+        <button
+          id="backToHubBtn"
+          class="chat-back-btn"
+          type="button"
+          aria-label="Back to home"
+          title="Back"
+        >
+          ←
+        </button>
+
+        <div class="chat-brand">
+          <div class="brand-icon small" id="chatHeaderAvatarWrap" aria-hidden="true">
+            <img id="chatHeaderAvatarImg" class="chat-header-avatar-img" alt="Friend photo" hidden>
+            <span id="chatHeaderAvatarFallback" class="chat-header-avatar-fallback" hidden>◈</span>
+            <svg id="chatHeaderLogoSvg" class="logo-mark-svg" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+              <rect width="512" height="512" rx="112" fill="#0d1018" />
+              <circle cx="256" cy="95" r="220" fill="#1d2842" opacity="0.55" />
+              <rect x="42" y="42" width="428" height="428" rx="88" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="4" />
+              <circle cx="408" cy="104" r="10" fill="#34d399" />
+              <g fill="#f8fafc">
+                <rect x="198" y="106" width="38" height="38" rx="8" />
+                <rect x="244" y="106" width="38" height="38" rx="8" />
+                <rect x="290" y="106" width="38" height="38" rx="8" />
+                <rect x="336" y="106" width="38" height="38" rx="8" fill="#60a5fa" />
+
+                <rect x="152" y="152" width="38" height="38" rx="8" />
+                <rect x="152" y="198" width="38" height="38" rx="8" />
+
+                <rect x="198" y="244" width="38" height="38" rx="8" />
+                <rect x="244" y="244" width="38" height="38" rx="8" />
+                <rect x="290" y="244" width="38" height="38" rx="8" />
+
+                <rect x="336" y="290" width="38" height="38" rx="8" />
+                <rect x="336" y="336" width="38" height="38" rx="8" />
+
+                <rect x="152" y="382" width="38" height="38" rx="8" fill="#60a5fa" />
+                <rect x="198" y="382" width="38" height="38" rx="8" />
+                <rect x="244" y="382" width="38" height="38" rx="8" />
+                <rect x="290" y="382" width="38" height="38" rx="8" />
+              </g>
+            </svg>
+          </div>
+          <div class="chat-brand-text">
+            <h2 id="chatBrandTitle">STRANGER</h2>
+            <div class="connection-indicator">
+              <span class="online-dot"></span>
+              <span id="chatStatus">Connected</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <details id="chatActionsMenu" class="chat-actions header-actions">
+        <summary aria-label="Conversation options" title="Options">
+          <span class="menu-dots" aria-hidden="true">⋮</span>
+        </summary>
+
+        <div class="action-menu">
+          <button id="addFriendChatBtn" class="next-btn" type="button">
+            <span>+</span>
+            Follow
+          </button>
+
+          <button id="unfriendChatBtn" class="end-btn" type="button" hidden>
+            <span>−</span>
+            Unfollow
+          </button>
+
+          <button id="clearFriendChatBtn" class="end-btn" type="button" hidden>
+            <span>⌫</span>
+            Clear all chat
+          </button>
+
+          <button id="blockFriendChatBtn" class="end-btn" type="button" hidden>
+            <span>⊘</span>
+            Block user
+          </button>
+
+          <button id="reportBtn" class="end-btn" type="button">
+            <span>⚑</span>
+            Report user
+          </button>
+
+          <button id="nextBtn" class="next-btn" type="button">
+            <span>↻</span>
+            Find new partner
+          </button>
+
+          <button id="endBtn" class="end-btn" type="button">
+            <span>×</span>
+            End conversation
+          </button>
+        </div>
+      </details>
+    </header>
+
+    <div class="chat-intro">
+      <span class="chat-intro-line"></span>
+      <span id="chatIntroText">ANONYMOUS CONVERSATION</span>
+      <span class="chat-intro-line"></span>
+    </div>
+
+    <div id="messages" class="messages"></div>
+
+    <!-- TYPING INDICATOR -->
+    <div
+      id="typingIndicator"
+      class="typing-indicator"
+      aria-live="polite"
+      hidden
+    >
+      <div class="typing-dots" aria-hidden="true">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <span>Stranger is typing...</span>
+    </div>
+
+    <div id="chatNotice" class="chat-notice status"></div>
+
+    <div class="bottom-panel">
+
+      <div id="replyPreview" class="reply-preview" hidden>
+        <div class="reply-preview-content">
+          <span id="replySender" class="reply-sender">
+            Replying to message
+          </span>
+          <span id="replyText" class="reply-text"></span>
+        </div>
+
+        <button
+          id="cancelReplyBtn"
+          class="cancel-reply-btn"
+          type="button"
+          aria-label="Cancel reply"
+        >×</button>
+      </div>
+
+      <div id="photoPreview" class="photo-preview" hidden>
+        <div class="photo-preview-info">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="15" rx="3"/>
+            <circle cx="12" cy="12.5" r="3.5"/>
+            <path d="M8 5l1.5-2h5L16 5"/>
+          </svg>
+
+          <span id="photoFileName">Photo selected</span>
+        </div>
+
+        <button
+          type="button"
+          id="cancelPhotoBtn"
+          aria-label="Cancel photo"
+        >✕</button>
+      </div>
+
+      <input
+        type="file"
+        id="photoInput"
+        accept="image/jpeg,image/png,image/webp"
+        hidden
+      >
+
+      <div id="videoPreview" class="photo-preview" hidden>
+        <div class="photo-preview-info">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="14" height="14" rx="2"/>
+            <polygon points="17 9 21 7 21 17 17 15"/>
+          </svg>
+
+          <span id="videoFileName">Video selected</span>
+        </div>
+
+        <button
+          type="button"
+          id="cancelVideoBtn"
+          aria-label="Cancel video"
+        >✕</button>
+      </div>
+
+      <input
+        type="file"
+        id="videoInput"
+        accept="video/mp4,video/webm"
+        hidden
+      >
+
+      <!-- VOICE RECORD BAR -->
+      <div id="voiceRecordBar" class="voice-record-bar" hidden>
+        <div class="voice-record-status">
+          <span class="voice-rec-dot" aria-hidden="true"></span>
+          <span class="voice-rec-label">Merekam</span>
+          <span id="voiceTimer" class="voice-timer">00:00</span>
+        </div>
+
+        <div class="voice-record-actions">
+          <button
+            id="voiceCancelBtn"
+            class="voice-action-btn cancel"
+            type="button"
+            aria-label="Batalkan voice note"
+            title="Batalkan"
+          >×</button>
+
+          <button
+            id="voiceSendBtn"
+            class="voice-action-btn send"
+            type="button"
+            aria-label="Send voice note"
+            title="Send voice note"
+          >↑</button>
+        </div>
+      </div>
+
+      <div class="chat-input" id="chatInputBox">
+
+        <!-- 1 TOMBOL LAMPIRAN (+) DENGAN MENU FOTO / VIDEO -->
+        <div class="attach-wrap">
+          <button
+            type="button"
+            id="attachBtn"
+            class="attach-btn"
+            aria-label="Attach photo or video"
+            aria-expanded="false"
+            title="Lampiran"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+          </button>
+
+          <div id="attachMenu" class="attach-menu" role="menu" hidden>
+            <button
+              type="button"
+              id="photoSelectBtn"
+              class="attach-menu-item"
+              role="menuitem"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="15" rx="3"/>
+                <circle cx="12" cy="12.5" r="3.5"/>
+                <path d="M8 5l1.5-2h5L16 5"/>
+              </svg>
+              <span>Send Photo</span>
+            </button>
+
+            <button
+              type="button"
+              id="videoSelectBtn"
+              class="attach-menu-item"
+              role="menuitem"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="5" width="14" height="14" rx="2"/>
+                <polygon points="17 9 21 7 21 17 17 15"/>
+              </svg>
+              <span>Send Video</span>
+            </button>
+          </div>
+        </div>
+
+
+
+        <textarea
+          id="messageInput"
+          rows="1"
+          maxlength="2000"
+          placeholder="Type a message..."
+          autocomplete="off"
+        ></textarea>
+
+        <button
+          id="sendBtn"
+          class="send-btn is-mic"
+          type="button"
+          aria-label="Record voice note"
+        >
+          <svg class="mic-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3"/>
+            <path d="M5 11a7 7 0 0 0 14 0"/>
+            <line x1="12" y1="18" x2="12" y2="21"/>
+          </svg>
+          <span class="send-arrow" aria-hidden="true">↑</span>
+        </button>
+
+      </div>
+
+
+
+
+
+    </div>
+  </section>
+
+</main>
+
+<!-- CUSTOM MODAL -->
+<div id="appModal" class="app-modal" hidden>
+
+  <div
+    class="modal-backdrop"
+    data-modal-close="true"
+  ></div>
+
+  <div
+    class="modal-box"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modalTitle"
+  >
+
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="modal-header">
+      <h2 id="modalTitle">STRANGER</h2>
+
+      <button
+        id="modalCloseBtn"
+        class="modal-close"
+        type="button"
+        aria-label="Close"
+      >×</button>
+    </div>
+
+    <div id="modalBody" class="modal-body"></div>
+    <div id="modalActions" class="modal-actions"></div>
+
+  </div>
+</div>
+
+<!-- AVATAR CROPPER MODAL -->
+<div id="avatarCropModal" class="app-modal avatar-crop-modal" hidden>
+  <div class="modal-backdrop" data-crop-close="true"></div>
+
+  <div class="modal-box avatar-crop-box" role="dialog" aria-modal="true" aria-labelledby="avatarCropTitle">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="modal-header">
+      <h2 id="avatarCropTitle">Adjust Profile Photo</h2>
+      <button
+        id="avatarCropCloseBtn"
+        class="modal-close"
+        type="button"
+        aria-label="Close photo editor"
+      >×</button>
+    </div>
+
+    <div class="modal-body avatar-crop-body">
+      <p class="avatar-crop-hint">Drag or zoom the photo to fit inside the circle.</p>
+
+      <div class="avatar-crop-stage" id="avatarCropStage">
+        <canvas id="avatarCropCanvas" width="260" height="260"></canvas>
+      </div>
+
+      <div class="avatar-crop-controls">
+        <label class="avatar-crop-zoom-label" for="avatarCropZoom">Zoom</label>
+        <input
+          id="avatarCropZoom"
+          class="avatar-crop-zoom"
+          type="range"
+          min="1"
+          max="3.5"
+          step="0.01"
+          value="1"
+        >
+        <button id="avatarCropResetBtn" class="auth-secondary-btn" type="button">
+          Reset
+        </button>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button id="avatarCropCancelBtn" class="modal-action-btn" type="button">
+        Cancel
+      </button>
+      <button id="avatarCropApplyBtn" class="modal-action-btn primary" type="button">
+        Use Photo
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<div id="storyViewerOverlay" class="story-viewer-overlay" hidden>
+  <div class="story-viewer-shell">
+    <div class="story-viewer-top">
+      <div id="storyProgressBars" class="story-progress-bars"></div>
+      <header class="story-viewer-header">
+        <div class="story-viewer-author">
+          <div class="avatar-preview-circle small">
+            <img id="storyAuthorImg" alt="Author photo" hidden>
+            <span id="storyAuthorFb" class="avatar-fallback">◈</span>
+          </div>
+          <div class="story-viewer-author-meta">
+            <strong id="storyAuthorName">Friend</strong>
+            <small id="storyTimeLabel">Just now</small>
+          </div>
+        </div>
+        <div class="story-viewer-head-actions">
+          <div class="story-more-wrap">
+            <button id="storyMoreBtn" class="story-head-btn" type="button" aria-label="Story options" hidden>⋮</button>
+            <div id="storyMoreMenu" class="story-more-menu" hidden>
+              <button id="storyAddMoreBtn" type="button">+ Add Story</button>
+              <button id="storyDeleteBtn" class="is-danger" type="button">Delete Story</button>
+            </div>
+          </div>
+          <button id="storyCloseBtn" class="story-head-btn" type="button" aria-label="Close story">×</button>
+        </div>
+      </header>
+    </div>
+    <div id="storyStage" class="story-stage">
+      <div id="storyNavPrev" class="story-nav-zone prev" aria-label="Previous story"></div>
+      <div id="storyNavNext" class="story-nav-zone next" aria-label="Next story"></div>
+      <div id="storyContentWrap" class="story-content-wrap"></div>
+    </div>
+    <form id="storyReplyBar" class="story-reply-bar" hidden>
+      <input id="storyReplyInput" type="text" maxlength="300" placeholder="Reply to story...">
+      <button id="storyReplySendBtn" type="submit" aria-label="Send reply">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 19V5M5 12l7-7 7 7"/>
+        </svg>
+      </button>
+    </form>
+  </div>
+</div>
+
+<script type="module" src="./app.js?v=20261252"></script>
+</body>
+                  </html>
