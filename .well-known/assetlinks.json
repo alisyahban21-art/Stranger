@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.stranger_gamma.twa",
+        "sha256_cert_fingerprints": ["C6:85:25:75:4D:82:40:A5:C0:BA:BC:EF:94:24:18:1E:EE:D6:DA:6E:76:FD:F6:8D:B1:BD:F4:F3:17:44:64:1E"]
+      }
+    }]
