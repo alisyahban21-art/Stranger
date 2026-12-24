@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f8fafc">
+  <meta name="description" content="STRANGER - Meet as strangers, connect as friends.">
+  <title>STRANGER</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261427">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261427">
+  <link rel="apple-touch-icon" href="./icon-192.png?v=20261427">
+  <link rel="stylesheet" href="style.css?v=20261427">
+  <link rel="manifest" href="./manifest.json">
+</head>
+
+<body>
+<main class="app">
+
+  <!-- ==================================================
+       HALAMAN 1: LOGIN & DAFTAR
+  ================================================== -->
+  <section id="authScreen" class="screen auth-screen active" aria-label="Sign in or Sign up STRANGER">
+    <div class="auth-shell editorial-auth-shell">
+      <header class="editorial-auth-top">
+        <div class="brand-mark auth-brand-mark">
+          <div class="brand-icon small" aria-hidden="true">
+            <img class="logo-mark-svg" src="./icon-192.png?v=20261427" alt="STRANGER" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;">
+          </div>
+          <span>STRANGER</span>
+        </div>
+        <span class="editorial-tag">ZERO EMAIL</span>
+      </header>
+
+      <div class="auth-hero editorial-auth-hero">
+        <p class="auth-kicker">MEET AS STRANGERS · STAY AS FRIENDS</p>
+        <h1 class="auth-title">
+          Meet someone new.<br>
+          <span>Stay unknown.</span>
+        </h1>
+        <p class="auth-subtitle">
+          Enter 1-on-1 random chats or the 24/7 Global Room with a single generated ID—no email or phone required.
+        </p>
+
+        <div class="auth-switch-row" aria-label="Choose Log In or Sign Up">
+          <button
+            id="showRegisterTabBtn"
+            class="auth-switch-btn auth-btn-solid"
+            type="button"
+            aria-haspopup="dialog"
+          >
+            Create ID
+          </button>
+          <button
+            id="showLoginTabBtn"
+            class="auth-switch-btn auth-btn-outline"
+            type="button"
+            aria-haspopup="dialog"
+          >
+            Sign In with ID
+          </button>
+        </div>
+      </div>
+
+      <footer class="home-footer auth-footer">
+        <div class="footer-copy">© 2026 STRANGER. All rights reserved.</div>
+      </footer>
+    </div>
+  </section>
+
+  <!-- POPUP MODAL LOGIN & DAFTAR -->
+  <div id="authModal" class="app-modal auth-modal is-fullpage" hidden>
+    <div class="modal-backdrop" data-auth-modal-close="true"></div>
+
+    <div class="modal-box auth-modal-box" role="dialog" aria-modal="true" aria-label="Sign in or Sign up STRANGER">
+      <div class="auth-card"><div class="sheet-handle" aria-hidden="true"></div>
+        <button
+          id="authModalCloseBtn"
+          class="modal-close auth-modal-close"
+          type="button"
+          aria-label="Close modal"
+        ><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+
+        <!-- PANEL LOGIN -->
+        <form id="loginIdForm" class="auth-panel" autocomplete="on" hidden>
+          <div class="auth-panel-head">
+            <h2>Welcome back.</h2>
+            <span>Sign in with your STRANGER ID and password.</span>
+          </div>
+
+          <div class="sheet-input-group">
+            <div class="sheet-input-cell">
+              <label class="auth-label" for="loginIdInput">Profile ID</label>
+              <input
+                id="loginIdInput"
+                class="auth-input full-width"
+                type="text"
+                placeholder="e.g. str-k9m4x2"
+                maxlength="14"
+                autocomplete="username"
+                required
+              >
+            </div>
+            <div class="sheet-input-cell">
+              <label class="auth-label" for="loginPasswordInput">Password</label>
+              <div class="auth-input-row">
+                <input
+                  id="loginPasswordInput"
+                  class="auth-input"
+                  type="password"
+                  placeholder="Enter password"
+                  maxlength="64"
+                  autocomplete="current-password"
+                  required
+                >
+                <button
+                  id="toggleLoginPassBtn"
+                  class="auth-secondary-btn password-toggle-btn icon-only-btn"
+                  type="button"
+                  aria-label="Show password"
+                  title="Show password"
+                >
+                  <svg class="btn-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button
+            id="loginSubmitBtn"
+            class="auth-primary-btn full-width"
+            type="submit"
+          >
+            Log In
+          </button>
+
+          <div id="savedIdsBox" class="saved-ids-box" hidden>
+            <span class="saved-ids-label">Saved IDs on this device:</span>
+            <div id="savedIdsList" class="saved-ids-list"></div>
+          </div>
+        </form>
+
+        <!-- PANEL DAFTAR -->
+        <form id="registerProfileForm" class="auth-panel" autocomplete="off" hidden>
+          <div class="auth-panel-head">
+            <h2>Create ID &amp; Profile</h2>
+            <span>Unique auto-generated identity</span>
+          </div>
+
+          <div class="signup-identity-strip">
+            <div class="avatar-tap-wrap" id="regAvatarTapWrap" hidden>
+              <div class="avatar-preview-circle" id="regAvatarPreviewWrap">
+                <img id="regAvatarPreview" alt="Profile photo preview" hidden>
+                <span id="regAvatarFallback" class="avatar-fallback"><svg class="avatar-empty-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg></span>
+              </div>
+              <input
+                type="file"
+                id="regAvatarInput"
+                accept="image/jpeg,image/png,image/webp"
+                hidden
+              >
+              <button
+                id="regPickAvatarBtn"
+                class="avatar-badge-cam"
+                type="button"
+                aria-label="Choose profile photo"
+                title="Choose profile photo"
+              >
+                <svg class="badge-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              </button>
+              <button
+                id="regClearAvatarBtn"
+                class="avatar-badge-remove"
+                type="button"
+                aria-label="Remove photo"
+                title="Remove photo"
+                hidden
+              >
+                <svg class="badge-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+              </button>
+            </div>
+
+            <div class="signup-id-box">
+              <label class="auth-label" for="registerGeneratedId">Your Random ID</label>
+              <div class="clean-id-row">
+                <span class="clean-id-left">
+                  <span class="online-dot" aria-hidden="true"></span>
+                  <code id="registerGeneratedId" class="clean-id-code">str-......</code>
+                </span>
+                <button
+                  id="rerollIdBtn"
+                  class="clean-reroll-btn"
+                  type="button"
+                  aria-label="Regenerate ID"
+                  title="Regenerate ID"
+                >
+                  <svg class="btn-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet-input-group">
+            <div class="sheet-input-cell">
+              <label class="auth-label" for="regDisplayNameInput">Display Name (max 30 chars)</label>
+              <input
+                id="regDisplayNameInput"
+                class="auth-input full-width"
+                type="text"
+                maxlength="30"
+                placeholder="Optional, e.g. Alex"
+              >
+            </div>
+            <div class="sheet-input-cell">
+              <label class="auth-label" for="regPasswordInput">Password (min 6 chars)</label>
+              <div class="auth-input-row">
+                <input
+                  id="regPasswordInput"
+                  class="auth-input"
+                  type="password"
+                  minlength="6"
+                  maxlength="64"
+                  placeholder="Create your password"
+                  autocomplete="new-password"
+                  required
+                >
+                <button
+                  id="toggleRegPassBtn"
+                  class="auth-secondary-btn password-toggle-btn icon-only-btn"
+                  type="button"
+                  aria-label="Show password"
+                  title="Show password"
+                >
+                  <svg class="btn-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="sheet-input-cell">
+              <label class="auth-label" for="regBioInput">Bio (max 140 chars)</label>
+              <textarea
+                id="regBioInput"
+                class="auth-textarea"
+                rows="2"
+                maxlength="140"
+                placeholder="A short note about yourself..."
+              ></textarea>
+            </div>
+          </div>
+
+          <button
+            id="registerSubmitBtn"
+            class="auth-primary-btn full-width"
+            type="submit"
+          >
+            Create Account
+          </button>
+        </form>
+
+        <div id="authStatus" class="status auth-status" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================
+       HALAMAN 2: HUB FITUR & PROFIL
+  ================================================== -->
+  <section id="hubScreen" class="screen hub-screen" aria-label="Home & Profile">
+    <div class="home hub-shell">
+      <div class="home-ambient" aria-hidden="true">
+        <span class="ambient-orb orb-one"></span>
+        <span class="ambient-orb orb-two"></span>
+        <span class="ambient-orb orb-three"></span>
+      </div>
+
+      <header class="hub-topbar">
+        <div class="hub-topbar-left">
+          <h1 id="hubTopbarTitle" class="hub-topbar-title">Chats</h1>
+        </div>
+        <div class="hub-topbar-actions">
+          <button id="toggleHubSearchBtn" class="hub-icon-btn" type="button" aria-label="Search friend by ID" title="Search friend by ID" aria-expanded="false" aria-controls="hubSearchForm">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/>
+              <path d="m20 20-3.5-3.5"/>
+            </svg>
+          </button>
+          <button id="openSettingsBtn" class="hub-icon-btn" type="button" aria-label="Settings" title="Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.2"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="hub-body">
+        <!-- TAB 1: CHATS (WHATSAPP + INSTAGRAM STORIES) -->
+        <div id="hubTabChats" class="hub-tab-panel">
+          <div class="stories-section-bar">
+            <span class="stories-section-label">Stories</span>
+            <button id="storiesToggleBtn" class="stories-toggle-btn" type="button" aria-expanded="true" aria-controls="friendsStoriesTray" aria-label="Toggle stories">
+              <span id="storiesToggleLabel">Hide</span>
+              <svg class="stories-toggle-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+            </button>
+          </div>
+          <div id="friendsStoriesTray" class="stories-tray" aria-label="Friend Stories"></div>
+
+          <div class="friends-tabs-bar">
+            <button type="button" id="friendsTabChatsBtn" class="friends-tab-btn is-active" data-friends-screen-tab="chats" aria-label="Chats">
+              <svg class="tab-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span id="friendsTabChatsLabel">Chats</span>
+              <span id="friendsTabChatsUnreadBadge" class="hub-notif-count" hidden>0</span>
+            </button>
+            <button type="button" id="friendsTabRequestsBtn" class="friends-tab-btn" data-friends-screen-tab="requests" aria-label="Notifications & Followers" title="Followers & Follow back">
+              <svg class="tab-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span id="friendsTabReqsCount">Notifications</span>
+              <span id="friendsNotifBadge" class="hub-notif-count" hidden>0</span>
+            </button>
+          </div>
+
+          <div id="friendsScreenList" class="friends-screen-list"></div>
+
+        </div>
+
+        <!-- TAB 2: DISCOVER (ANONYMOUS & GLOBAL) -->
+        <div id="hubTabDiscover" class="hub-tab-panel" hidden>
+          <div class="discover-hero-header">
+            <h2>Meet Someone New</h2>
+            <p>Start an anonymous 1-on-1 chat or join the global room</p>
+          </div>
+
+          <div class="mode-options hub-modes">
+            <div id="strangerChatCard" class="stranger-chat-card">
+              <button id="startBtn" class="mode-btn chat-mode" type="button">
+                <span class="mode-info">
+                  <span class="mode-icon" aria-hidden="true">
+                    <svg class="stranger-idle-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                    </svg>
+                    <span class="search-radar-dot"></span>
+                    <span class="search-radar-ring"></span>
+                  </span>
+                  <span class="mode-text">
+                    <strong>STRANGER CHAT</strong>
+                    <small>Anonymous random chat</small>
+                  </span>
+                </span>
+                <span class="mode-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+              </button>
+
+              <div id="searchInsideBox" class="search-inside-box" hidden>
+                <div class="search-inside-top">
+                  <div class="search-wave-loader" aria-hidden="true">
+                    <span></span><span></span><span></span><span></span><span></span>
+                  </div>
+                  <span id="searchTipText" class="search-tip-text">Looking for someone...</span>
+                </div>
+                <div class="search-inside-bottom">
+                  <span id="searchElapsedText" class="search-elapsed-text">0s</span>
+                  <button id="cancelSearchBtn" class="cancel-search-btn inside-cancel-btn" type="button">Cancel</button>
+                </div>
+              </div>
+            </div>
+
+            <button id="resumeActiveChatBtn" class="mode-btn resume-chat-btn" type="button" hidden>
+              <span class="mode-info">
+                <span class="mode-icon" aria-hidden="true">↩</span>
+                <span class="mode-text">
+                  <strong>RESUME ACTIVE CHAT</strong>
+                  <small>Return to your ongoing conversation</small>
+                </span>
+              </span>
+              <span class="global-btn-trailing">
+                <span id="resumeChatUnreadDot" class="resume-chat-unread-dot" hidden aria-label="New reply"></span>
+                <span class="mode-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+              </span>
+            </button>
+
+            <button id="globalChatBtn" class="mode-btn" type="button">
+              <span class="mode-info">
+                <span class="mode-icon" aria-hidden="true">#</span>
+                <span class="mode-text">
+                  <strong>STRANGER CHAT GLOBAL</strong>
+                  <small>Shared room for all users</small>
+                </span>
+              </span>
+              <span class="global-btn-trailing">
+                <span id="globalTagBadge" class="global-tag-badge" hidden>0</span>
+                <span class="mode-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+              </span>
+            </button>
+
+            <button id="videoComingSoonBtn" class="mode-btn coming-soon-mode" type="button" disabled>
+              <span class="mode-info">
+                <span class="mode-icon" aria-hidden="true">▶</span>
+                <span class="mode-text">
+                  <strong>STRANGER VIDEO</strong>
+                  <small>Video feed</small>
+                </span>
+              </span>
+              <span class="coming-soon-badge">COMING SOON</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 3: PROFILE -->
+        <div id="hubTabProfile" class="hub-tab-panel sp-profile-panel" hidden>
+          <section class="sp-profile-header" aria-label="Active Profile">
+            <div class="sp-profile-top-row">
+              <div class="avatar-preview-circle sp-avatar-circle" id="hubAvatarWrap">
+                <img id="hubAvatarImg" alt="Profile photo" hidden>
+                <span id="hubAvatarFallback" class="avatar-fallback"><svg class="avatar-empty-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg></span>
+              </div>
+
+              <div class="sp-profile-meta">
+                <h2 id="hubDisplayName" class="hub-display-name sp-display-name">Anonymous</h2>
+
+                <button id="copyProfileIdBtn" class="id-chip-btn sp-id-pill" type="button" title="Copy your ID">
+                  <code id="hubProfileId">-</code>
+                  <svg class="id-chip-copy-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
+              </div>
+
+              <button id="openEditProfileBtn" class="sp-icon-btn sp-edit-right-btn" type="button" aria-label="Edit Profile" title="Edit Profile">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 20h9"/>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                </svg>
+              </button>
+            </div>
+
+            <p id="hubBioText" class="hub-bio-text sp-bio-text">No bio yet.</p>
+            <div id="hubPersonalMetaRow" class="sp-personal-meta-row" hidden></div>
+
+            <div class="sp-stats-strip" aria-label="Profile Stats">
+              <div class="sp-stat-item">
+                <strong id="hubFollowingCount" class="sp-stat-value">0</strong>
+                <span class="sp-stat-label">Following</span>
+              </div>
+              <span class="sp-stat-divider" aria-hidden="true"></span>
+              <div class="sp-stat-item">
+                <strong id="hubFollowersCount" class="sp-stat-value">0</strong>
+                <span class="sp-stat-label">Followers</span>
+              </div>
+              <span class="sp-stat-divider" aria-hidden="true"></span>
+              <div class="sp-stat-item">
+                <strong id="hubLikesCount" class="sp-stat-value">0</strong>
+                <span class="sp-stat-label">Likes</span>
+              </div>
+            </div>
+          </section>
+
+          <div class="sp-posts-header">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            <span>Posts</span>
+          </div>
+
+          <div id="hubProfileVideoGrid" class="sp-posts-grid-wrap">
+            <div class="sp-posts-empty">
+              <div class="sp-posts-empty-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+              </div>
+              <strong>No posts yet</strong>
+              <p>Your text, photo, and video posts will appear here.</p>
+            </div>
+          </div>
+
+          <div class="home-footer sp-profile-footer">
+            <div class="footer-copy">© 2026 STRANGER. All rights reserved.</div>
+            <div class="footer-slogan">MEET AS STRANGERS · STAY AS FRIENDS</div>
+          </div>
+        </div>
+
+        <div id="homeStatus" class="status home-status-toast" role="status" aria-live="polite"></div>
+      </div>
+
+      <!-- BOTTOM NAVIGATION BAR (WHATSAPP + INSTAGRAM STYLE) -->
+      <nav class="hub-bottom-nav" aria-label="Main Navigation">
+        <button type="button" class="hub-bottom-tab is-active" data-hub-tab="chats">
+          <span class="hub-bottom-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span id="friendsUnreadDot" class="hub-bottom-badge" aria-label="Unread chats" hidden>0</span>
+          </span>
+          <span class="hub-bottom-label">Chats</span>
+        </button>
+
+        <button type="button" class="hub-bottom-tab" data-hub-tab="discover">
+          <span class="hub-bottom-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+            <span id="discoverUnreadBadge" class="hub-bottom-badge" aria-label="Unread notifications in Discover" hidden>0</span>
+          </span>
+          <span class="hub-bottom-label">Discover</span>
+        </button>
+
+        <button type="button" class="hub-bottom-tab" data-hub-tab="profile">
+          <span class="hub-bottom-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </span>
+          <span class="hub-bottom-label">Profile</span>
+        </button>
+      </nav>
+    </div>
+    <button id="newGroupBtn" class="hub-chat-fab" type="button" aria-label="Contacts" title="Contacts">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 20h9"/>
+        <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>
+      </svg>
+    </button>
+  </section>
+
+  <!-- DEDICATED SEARCH SCREEN -->
+  <section id="searchScreen" class="screen subpage-screen">
+    <header class="subpage-header">
+      <button id="searchBackBtn" class="hub-icon-btn" type="button" aria-label="Back to chats">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M19 12H5"/>
+          <path d="m12 19-7-7 7-7"/>
+        </svg>
+      </button>
+      <h1 class="subpage-title">Find Friends</h1>
+    </header>
+    <div class="subpage-body">
+      <form id="hubSearchForm" class="hub-id-search-form subpage-search-form" role="search">
+        <input
+          id="hubSearchInput"
+          type="search"
+          maxlength="32"
+          placeholder="Enter friend ID (str-...)..."
+          autocomplete="off"
+          aria-label="Find friend by ID"
+        >
+        <button id="hubSearchBtn" class="hub-search-submit" type="submit" aria-label="Search ID">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/>
+            <path d="m20 20-3.5-3.5"/>
+          </svg>
+        </button>
+      </form>
+      <p class="subpage-hint">Ask your friend for their <strong>str-...</strong> ID from their Profile tab to find and follow them.</p>
+      <div id="searchScreenResult" class="subpage-result-area"></div>
+    </div>
+  </section>
+
+  <!-- DEDICATED CONTACTS SCREEN -->
+  <section id="contactsScreen" class="screen subpage-screen">
+    <header class="subpage-header">
+      <button id="contactsBackBtn" class="hub-icon-btn" type="button" aria-label="Back to chats">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M19 12H5"/>
+          <path d="m12 19-7-7 7-7"/>
+        </svg>
+      </button>
+      <h1 class="subpage-title">Contacts</h1>
+      <span id="contactsCountBadge" class="subpage-count-pill">0</span>
+    </header>
+    <div class="subpage-body">
+      <div class="subpage-filter-wrap">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"/>
+          <path d="m20 20-3.5-3.5"/>
+        </svg>
+        <input id="contactsFilterInput" type="search" placeholder="Filter contacts by name or ID..." autocomplete="off" aria-label="Filter contacts">
+      </div>
+
+      <button id="contactsCreateGroupBtn" class="contacts-action-tile" type="button">
+        <span class="contacts-action-icon">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <line x1="19" y1="8" x2="19" y2="14"/>
+            <line x1="22" y1="11" x2="16" y2="11"/>
+          </svg>
+        </span>
+        <span class="contacts-action-text">
+          <strong>New Group Chat</strong>
+          <small>Create a group with your friends</small>
+        </span>
+      </button>
+
+      <div id="contactsList" class="contacts-list"></div>
+    </div>
+  </section>
+
+  <section id="chatScreen" class="screen">
+
+    <header class="chat-header">
+      <div class="chat-header-left">
+        <button
+          id="backToHubBtn"
+          class="chat-back-btn"
+          type="button"
+          aria-label="Back to home"
+          title="Back"
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+        </button>
+
+        <div class="chat-brand">
+          <div class="brand-icon small" id="chatHeaderAvatarWrap" aria-hidden="true">
+            <img id="chatHeaderAvatarImg" class="chat-header-avatar-img" alt="Friend photo" hidden>
+            <span id="chatHeaderAvatarFallback" class="chat-header-avatar-fallback" hidden><svg class="avatar-empty-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg></span>
+            <img id="chatHeaderLogoSvg" class="logo-mark-svg" src="./icon-192.png?v=20261427" alt="STRANGER" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;">
+          </div>
+          <div class="chat-brand-text">
+            <h2 id="chatBrandTitle">STRANGER</h2>
+            <div class="connection-indicator">
+              <span class="online-dot"></span>
+              <span id="chatStatus">Connected</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <details id="chatActionsMenu" class="chat-actions header-actions">
+        <summary aria-label="Conversation options" title="Options">
+          <span class="menu-dots" aria-hidden="true">⋮</span>
+        </summary>
+
+        <div class="action-menu">
+          <button id="addFriendChatBtn" class="next-btn" type="button">
+            <svg class="action-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
+            <span>Follow</span>
+          </button>
+
+          <button id="unfriendChatBtn" class="end-btn" type="button" hidden>
+            <svg class="action-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
+            <span>Unfollow</span>
+          </button>
+
+          <button id="pinChatBtn" class="next-btn" type="button" hidden>
+            <svg class="action-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+            <span id="pinChatBtnLabel">Pin chat</span>
+          </button>
+
+          <button id="clearFriendChatBtn" class="end-btn" type="button" hidden>
+            <svg class="action-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+            <span>Clear all chat</span>
+          </button>
+
+          <button id="blockFriendChatBtn" class="end-btn" type="button" hidden>
+            <svg class="action-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+            <span>Block user</span>
+          </button>
+
+          <button id="groupInfoBtn" class="next-btn" type="button" hidden>
+            <svg class="action-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Group info</span>
+          </button>
+
+          <button id="reportBtn" class="end-btn" type="button">
+            <svg class="action-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+            <span>Report user</span>
+          </button>
+
+          <button id="nextBtn" class="next-btn" type="button">
+            <svg class="action-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            <span>Find new partner</span>
+          </button>
+
+          <button id="endBtn" class="end-btn" type="button">
+            <svg class="action-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <span>End conversation</span>
+          </button>
+        </div>
+      </details>
+    </header>
+
+    <div id="groupRoomTabs" class="group-room-tabs" role="tablist" aria-label="Group rooms" hidden>
+      <button type="button" id="groupTabMainBtn" class="group-room-tab is-active" data-group-room="main" role="tab" aria-selected="true">
+        <svg class="tab-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Group Chat</span>
+        <span id="groupTabMainBadge" class="group-room-tab-badge" hidden></span>
+      </button>
+      <button type="button" id="groupTabStaffBtn" class="group-room-tab" data-group-room="staff" role="tab" aria-selected="false">
+        <svg class="tab-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>Staff Room</span>
+        <span id="groupTabStaffBadge" class="group-room-tab-badge is-staff" hidden></span>
+      </button>
+    </div>
+
+    <div class="chat-intro">
+      <span class="chat-intro-line"></span>
+      <span id="chatIntroText">ANONYMOUS CONVERSATION</span>
+      <span class="chat-intro-line"></span>
+    </div>
+
+    <div id="messages" class="messages"></div>
+    <div id="chatJumpButtonsStack" class="chat-jump-buttons-stack" aria-label="Jump to mentions and replies">
+      <button type="button" id="groupTagJumpBtn" class="global-mention-jump-btn is-tag" aria-label="Jump to message tagging your ID" title="Jump to @mention" hidden>
+        <span class="gmj-at">@</span>
+        <span id="groupTagJumpCount" class="gmj-count" hidden>0</span>
+      </button>
+      <button type="button" id="globalMentionJumpBtn" class="global-mention-jump-btn is-reply" aria-label="Jump to reply to your message" title="Jump to reply" hidden>
+        <svg class="gmj-reply-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+        <span id="globalMentionJumpCount" class="gmj-count" hidden>0</span>
+      </button>
+    </div>
+
+    <!-- TYPING INDICATOR -->
+    <div
+      id="typingIndicator"
+      class="typing-indicator"
+      aria-live="polite"
+      hidden
+    >
+      <div class="typing-dots" aria-hidden="true">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <span id="typingIndicatorText">Stranger is typing...</span>
+    </div>
+
+    <div id="chatNotice" class="chat-notice status"></div>
+
+    <div class="bottom-panel">
+
+      <div id="replyPreview" class="reply-preview" hidden>
+        <div class="reply-preview-content">
+          <span id="replySender" class="reply-sender">
+            Replying to message
+          </span>
+          <span id="replyText" class="reply-text"></span>
+        </div>
+
+        <button
+          id="cancelReplyBtn"
+          class="cancel-reply-btn"
+          type="button"
+          aria-label="Cancel reply"
+        ><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      </div>
+
+      <div id="photoPreview" class="photo-preview" hidden>
+        <div class="photo-preview-info">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="15" rx="3"/>
+            <circle cx="12" cy="12.5" r="3.5"/>
+            <path d="M8 5l1.5-2h5L16 5"/>
+          </svg>
+
+          <span id="photoFileName">Photo selected</span>
+        </div>
+
+        <button
+          type="button"
+          id="cancelPhotoBtn"
+          aria-label="Cancel photo"
+        ><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      </div>
+
+      <input
+        type="file"
+        id="photoInput"
+        accept="image/jpeg,image/png,image/webp"
+        hidden
+      >
+
+      <div id="videoPreview" class="photo-preview" hidden>
+        <div class="photo-preview-info">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="14" height="14" rx="2"/>
+            <polygon points="17 9 21 7 21 17 17 15"/>
+          </svg>
+
+          <span id="videoFileName">Video selected</span>
+        </div>
+
+        <button
+          type="button"
+          id="cancelVideoBtn"
+          aria-label="Cancel video"
+        ><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      </div>
+
+      <input
+        type="file"
+        id="videoInput"
+        accept="video/mp4,video/webm"
+        hidden
+      >
+
+      <!-- VOICE RECORD BAR -->
+      <div id="voiceRecordBar" class="voice-record-bar" hidden>
+        <div class="voice-record-status">
+          <span class="voice-rec-dot" aria-hidden="true"></span>
+          <span class="voice-rec-label">Recording</span>
+          <span id="voiceTimer" class="voice-timer">00:00</span>
+        </div>
+
+        <div class="voice-record-actions">
+          <button
+            id="voiceCancelBtn"
+            class="voice-action-btn cancel"
+            type="button"
+            aria-label="Cancel voice note"
+            title="Cancel"
+          ><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+
+          <button
+            id="voiceSendBtn"
+            class="voice-action-btn send"
+            type="button"
+            aria-label="Send voice note"
+            title="Send voice note"
+          >↑</button>
+        </div>
+      </div>
+
+      <div id="groupMentionPicker" class="group-mention-picker" role="listbox" aria-label="Tag group member" hidden></div>
+      <div class="chat-input" id="chatInputBox">
+
+        <!-- 1 TOMBOL LAMPIRAN (+) DENGAN MENU FOTO / VIDEO -->
+        <div class="attach-wrap">
+          <button
+            type="button"
+            id="attachBtn"
+            class="attach-btn"
+            aria-label="Attach photo or video"
+            aria-expanded="false"
+            title="Attach"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+          </button>
+
+          <div id="attachMenu" class="attach-menu" role="menu" hidden>
+            <button
+              type="button"
+              id="photoSelectBtn"
+              class="attach-menu-item"
+              role="menuitem"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="15" rx="3"/>
+                <circle cx="12" cy="12.5" r="3.5"/>
+                <path d="M8 5l1.5-2h5L16 5"/>
+              </svg>
+              <span>Send Photo</span>
+            </button>
+
+            <button
+              type="button"
+              id="videoSelectBtn"
+              class="attach-menu-item"
+              role="menuitem"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="5" width="14" height="14" rx="2"/>
+                <polygon points="17 9 21 7 21 17 17 15"/>
+              </svg>
+              <span>Send Video</span>
+            </button>
+
+            <button
+              type="button"
+              id="shareMyIdBtn"
+              class="attach-menu-item"
+              role="menuitem"
+              hidden
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2.5"/>
+                <circle cx="9" cy="12" r="2.2"/>
+                <path d="M13.5 10.5h4.5M13.5 13.5h3"/>
+              </svg>
+              <span>Share My ID</span>
+            </button>
+          </div>
+        </div>
+
+
+
+        <textarea
+          id="messageInput"
+          rows="1"
+          maxlength="2000"
+          placeholder="Type a message..."
+          autocomplete="off"
+        ></textarea>
+
+        <button
+          id="sendBtn"
+          class="send-btn is-mic"
+          type="button"
+          aria-label="Record voice note"
+        >
+          <svg class="mic-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3"/>
+            <path d="M5 11a7 7 0 0 0 14 0"/>
+            <line x1="12" y1="18" x2="12" y2="21"/>
+          </svg>
+          <span class="send-arrow" aria-hidden="true">↑</span>
+        </button>
+
+      </div>
+
+
+
+
+
+      <div id="kickedGroupBar" class="kicked-group-bar" hidden>
+        <div class="kicked-group-status">
+          <span id="kickedWaitingAnim" class="kicked-waiting-anim" aria-hidden="true" hidden>
+            <span class="kicked-waiting-ring"></span>
+          </span>
+          <p id="kickedGroupText" class="kicked-group-text">You were removed from this group.</p>
+        </div>
+        <div class="kicked-group-actions">
+          <button id="requestRejoinGroupBtn" type="button" class="kicked-rejoin-btn kicked-icon-btn" aria-label="Request to Rejoin" title="Request to Rejoin">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          </button>
+          <button id="cancelRejoinGroupBtn" type="button" class="kicked-cancel-btn kicked-icon-btn" aria-label="Cancel Rejoin Request" title="Cancel Rejoin Request" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          <button id="deleteKickedGroupBtn" type="button" class="kicked-delete-btn kicked-icon-btn" aria-label="Delete Group" title="Delete Group">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DEDICATED USER PROFILE PAGE -->
+  <section id="userProfileScreen" class="screen subpage-screen tt-user-profile-screen" aria-label="User Profile">
+    <header class="subpage-header tt-user-header">
+      <button id="userProfileBackBtn" class="hub-icon-btn" type="button" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+      </button>
+      <h2 id="userProfileHeaderName" class="tt-header-title">Profile</h2>
+      <details id="userProfileMenuDetails" class="chat-actions header-actions tt-profile-menu">
+        <summary aria-label="Profile options" title="Options">
+          <span class="menu-dots" aria-hidden="true">⋮</span>
+        </summary>
+        <div class="action-menu">
+          <button id="userProfileBlockBtn" class="end-btn" type="button">
+            <svg class="action-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+            <span id="userProfileBlockLabel">Block</span>
+          </button>
+        </div>
+      </details>
+    </header>
+
+    <div class="tt-profile-scroll">
+      <section class="sp-profile-header" aria-label="User Info">
+        <div class="sp-profile-top-row">
+          <div class="avatar-preview-circle sp-avatar-circle" id="userProfAvatarWrap">
+            <img id="userProfAvatarImg" alt="Profile photo" hidden>
+            <span id="userProfAvatarFallback" class="avatar-fallback"><svg class="avatar-empty-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg></span>
+          </div>
+
+          <div class="sp-profile-meta">
+            <div class="sp-name-line">
+              <h2 id="userProfDisplayName" class="hub-display-name sp-display-name">Stranger</h2>
+            </div>
+
+            <div class="sp-user-meta-pills">
+              <span class="sp-id-static" aria-label="User ID">
+                <code id="userProfIdCode">-</code>
+              </span>
+              <span id="userProfRelBadge" class="mini-profile-rel-badge" hidden></span>
+            </div>
+          </div>
+
+          <div class="sp-user-icon-actions">
+            <button id="userProfFollowBtn" class="sp-action-icon-btn is-primary" type="button" aria-label="Follow" title="Follow"></button>
+            <button id="userProfMsgBtn" class="sp-action-icon-btn" type="button" aria-label="Message" title="Message" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <p id="userProfBioText" class="hub-bio-text sp-bio-text">No bio yet.</p>
+        <div id="userProfPersonalMetaRow" class="sp-personal-meta-row" hidden></div>
+        <div id="userProfStatus" class="status tt-profile-status" role="status" aria-live="polite"></div>
+
+        <div class="sp-stats-strip" aria-label="User Stats">
+          <div class="sp-stat-item">
+            <strong id="userProfFollowingVal" class="sp-stat-value">0</strong>
+            <span class="sp-stat-label">Following</span>
+          </div>
+          <span class="sp-stat-divider" aria-hidden="true"></span>
+          <div class="sp-stat-item">
+            <strong id="userProfFollowersVal" class="sp-stat-value">0</strong>
+            <span class="sp-stat-label">Followers</span>
+          </div>
+          <span class="sp-stat-divider" aria-hidden="true"></span>
+          <div class="sp-stat-item">
+            <strong id="userProfLikesVal" class="sp-stat-value">0</strong>
+            <span class="sp-stat-label">Likes</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="sp-posts-header">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Posts</span>
+      </div>
+
+      <div id="userProfVideoGrid" class="sp-posts-grid-wrap">
+        <div class="sp-posts-empty">
+          <div class="sp-posts-empty-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          </div>
+          <strong>No posts yet</strong>
+          <p>Text, photo, and video posts from this user will appear here.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- CUSTOM MODAL -->
+<div id="appModal" class="app-modal" hidden>
+
+  <div
+    class="modal-backdrop"
+    data-modal-close="true"
+  ></div>
+
+  <div
+    class="modal-box"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modalTitle"
+  >
+
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="modal-header">
+      <h2 id="modalTitle">STRANGER</h2>
+
+      <button
+        id="modalCloseBtn"
+        class="modal-close"
+        type="button"
+        aria-label="Close"
+      ><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+
+    <div id="modalBody" class="modal-body"></div>
+    <div id="modalActions" class="modal-actions"></div>
+
+  </div>
+</div>
+
+<!-- AVATAR CROPPER MODAL -->
+<div id="avatarCropModal" class="app-modal avatar-crop-modal" hidden>
+  <div class="modal-backdrop" data-crop-close="true"></div>
+
+  <div class="modal-box avatar-crop-box" role="dialog" aria-modal="true" aria-labelledby="avatarCropTitle">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="modal-header">
+      <h2 id="avatarCropTitle">Adjust Profile Photo</h2>
+      <button
+        id="avatarCropCloseBtn"
+        class="modal-close"
+        type="button"
+        aria-label="Close photo editor"
+      ><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+
+    <div class="modal-body avatar-crop-body">
+      <p class="avatar-crop-hint">Drag or pinch to frame inside the circle</p>
+
+      <div class="avatar-crop-stage" id="avatarCropStage">
+        <canvas id="avatarCropCanvas" width="268" height="268"></canvas>
+      </div>
+
+      <div class="avatar-crop-controls-card">
+        <div class="avatar-crop-controls-top">
+          <label class="avatar-crop-zoom-label" for="avatarCropZoom">Zoom</label>
+          <span id="avatarCropZoomValue" class="avatar-crop-zoom-value">1.0×</span>
+        </div>
+        <div class="avatar-crop-controls-row">
+          <button id="avatarCropZoomOutBtn" class="avatar-crop-step-btn" type="button" aria-label="Zoom out">−</button>
+          <input
+            id="avatarCropZoom"
+            class="avatar-crop-zoom"
+            type="range"
+            min="1"
+            max="3.5"
+            step="0.01"
+            value="1"
+          >
+          <button id="avatarCropZoomInBtn" class="avatar-crop-step-btn" type="button" aria-label="Zoom in">+</button>
+          <button id="avatarCropResetBtn" class="avatar-crop-reset-btn" type="button" aria-label="Reset zoom and position" title="Reset">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+            <span>Reset</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button id="avatarCropCancelBtn" class="modal-action-btn" type="button">
+        <svg class="btn-inline-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <span>Cancel</span>
+      </button>
+      <button id="avatarCropApplyBtn" class="modal-action-btn primary" type="button">
+        <svg class="btn-inline-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+        <span>Use Photo</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<div id="storyViewerOverlay" class="story-viewer-overlay" hidden>
+  <div class="story-viewer-shell">
+    <div class="story-viewer-top">
+      <div id="storyProgressBars" class="story-progress-bars"></div>
+      <header class="story-viewer-header">
+        <div class="story-viewer-author">
+          <div class="avatar-preview-circle small">
+            <img id="storyAuthorImg" alt="Author photo" hidden>
+            <span id="storyAuthorFb" class="avatar-fallback"><svg class="avatar-empty-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg></span>
+          </div>
+          <div class="story-viewer-author-meta">
+            <strong id="storyAuthorName">Friend</strong>
+            <small id="storyTimeLabel">Just now</small>
+          </div>
+        </div>
+        <div class="story-viewer-head-actions">
+          <div class="story-more-wrap">
+            <button id="storyMoreBtn" class="story-head-btn" type="button" aria-label="Story options" hidden>⋮</button>
+            <div id="storyMoreMenu" class="story-more-menu" hidden>
+              <button id="storyAddMoreBtn" type="button">+ Add Story</button>
+              <button id="storyDeleteBtn" class="is-danger" type="button">Delete Story</button>
+            </div>
+          </div>
+          <button id="storyCloseBtn" class="story-head-btn" type="button" aria-label="Close story"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </div>
+      </header>
+    </div>
+    <div id="storyStage" class="story-stage">
+      <div id="storyNavPrev" class="story-nav-zone prev" aria-label="Previous story"></div>
+      <div id="storyNavNext" class="story-nav-zone next" aria-label="Next story"></div>
+      <div id="storyContentWrap" class="story-content-wrap"></div>
+    </div>
+    <form id="storyReplyBar" class="story-reply-bar" hidden>
+      <input id="storyReplyInput" type="text" maxlength="300" placeholder="Reply to story...">
+      <button id="storyReplySendBtn" type="submit" aria-label="Send reply">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 19V5M5 12l7-7 7 7"/>
+        </svg>
+      </button>
+    </form>
+  </div>
+</div>
+
+<script type="module" src="./app.js?v=20261427"></script>
+</body>
+</html>
