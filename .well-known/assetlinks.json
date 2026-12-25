@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.alisyahban21_art_stranger.twa",
+        "sha256_cert_fingerprints": ["70:47:01:93:A3:65:FB:3D:A9:94:C8:E4:1F:1C:B5:6D:50:81:A9:D6:BA:4A:CF:4B:7F:4E:38:69:DD:EB:A2:9D"]
+      }
+    }]
