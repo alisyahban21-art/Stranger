@@ -692,6 +692,16 @@ if (typeof document !== "undefined") {
     '.blocked-user-row button',
     '.incoming-msg-toast',
     '.chat-header-info',
+    '.chat-brand',
+    '.msg-avatar',
+    '.msg-avatar-btn',
+    '.msg-sender-name',
+    '#userProfAvatarWrap',
+    '#profileAvatarWrap',
+    '.group-info-member-row',
+    '.group-member-pick-row',
+    '.sp-avatar-circle',
+    '.avatar-preview-circle',
     '.friend-list-row',
     '.story-tray-item',
     '.stories-toggle-btn',
@@ -756,48 +766,8 @@ function showIncomingMessageToast({ title, preview, mode, chatId, senderId, crea
   }, 1200);
 
   playNotificationChime();
-
-  if (document.hidden && typeof Notification !== "undefined" && Notification.permission === "granted") {
-    try {
-      new Notification(title || "New message", { body: preview || "New message", icon: "./icon-192.png" });
-    } catch {}
-  }
-
-  let toast = $("incomingMsgToast");
-  if (!toast) {
-    toast = document.createElement("button");
-    toast.type = "button";
-    toast.id = "incomingMsgToast";
-    toast.className = "incoming-msg-toast";
-    document.body.appendChild(toast);
-  }
-  toast.classList.toggle("is-staff", Boolean(staffOnly));
-  toast.innerHTML = `
-    <span class="incoming-msg-dot" aria-hidden="true"></span>
-    <span class="incoming-msg-meta">
-      <strong>${escapeHtmlText(title || "New message")}</strong>
-      <small>${escapeHtmlText(preview || "Tap to open chat")}</small>
-    </span>
-  `;
-  toast.hidden = false;
-  toast.onclick = () => {
-    toast.hidden = true;
-    if (mode === "random") {
-      if (conversationId) openChat(conversationId);
-    } else if (mode === "global") {
-      openGlobalChat();
-    } else if (mode === "group") {
-      const grp = (friendsOverviewCache?.groups || []).find((g) => g.id === chatId);
-      if (grp) openGroupChat(grp, { staffOnly: Boolean(staffOnly) });
-    } else {
-      const fr = (friendsOverviewCache?.friends || []).find((f) => f.conversationId === chatId || f.id === senderId);
-      if (fr) openFriendChat(fr);
-    }
-  };
-  if (incomingToastTimer) clearTimeout(incomingToastTimer);
-  incomingToastTimer = setTimeout(() => {
-    if (toast) toast.hidden = true;
-  }, 4200);
+  const staleToast = $("incomingMsgToast");
+  if (staleToast) staleToast.hidden = true;
 }
 
 const outboundInboxChannels = new Map();
@@ -1836,8 +1806,8 @@ async function syncProfilePrivacyToServer(patch) {
 
 function renderHubProfileUI(profile) {
   if (!profile) return;
-  const displayName = (profile.display_name || "").trim() || "Anonymous";
-  const bio = (profile.bio || "").trim() || "No bio yet.";
+  const displayName = (profile.display_name || "").trim() || "Member";
+  const bio = (profile.bio || "").trim() || t("prof_no_bio");
 
   if ($("hubDisplayName")) $("hubDisplayName").textContent = displayName;
   if ($("hubProfileId")) $("hubProfileId").textContent = profile.id;
@@ -1910,6 +1880,7 @@ async function fetchPartnerProfileById(partnerId) {
     };
 
     refreshPartnerMessageHeaders();
+    syncRandomHeaderAvatar();
   } catch (err) {
     console.warn("Gagal mengambil profil lawan bicara:", err);
   }
@@ -2027,6 +1998,7 @@ function refreshGlobalSenderHeaders(senderId) {
     if (nameEl) nameEl.textContent = name;
     renderAvatarElement(imgEl, fallbackEl, avatarUrl);
   });
+  syncRandomHeaderAvatar();
 }
 
 
@@ -2152,9 +2124,10 @@ function resolveMessageSenderInfo(message) {
   }
 
   if (activeChatMode === "global") {
+    const liveGlobalAvatar = (cachedGlobal && cachedGlobal.fetchedAt > 0) ? ((cachedGlobal.avatar_url || "").trim() || null) : null;
     return {
       name: msgName || "Stranger",
-      avatarUrl: getVisibleUserAvatarUrl(senderId, msgAvatar || null)
+      avatarUrl: getVisibleUserAvatarUrl(senderId, liveGlobalAvatar)
     };
   }
 
@@ -2443,7 +2416,7 @@ async function handleRegisterSubmit(event) {
   const generatedId = normalizeProfileId($("registerGeneratedId")?.textContent);
   const profileId = ID_REGEX.test(generatedId) ? generatedId : generateRandomProfileId(7);
   const rawName = String($("regDisplayNameInput")?.value || "").trim().slice(0, 30);
-  const displayName = rawName || "Anonymous";
+  const displayName = rawName || "Member";
   const password = String($("regPasswordInput")?.value || "");
   const bio = String($("regBioInput")?.value || "").trim().slice(0, 140);
   const avatarUrl = pendingRegisterAvatarDataUrl || null;
@@ -2518,25 +2491,25 @@ async function openEditProfileModal() {
           <div id="editAvatarMenu" class="edit-avatar-popover" role="menu" hidden>
             <button id="editAvatarOptView" class="edit-avatar-opt" type="button" role="menuitem" ${draftAvatar ? '' : 'hidden'}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              <span>View photo</span>
+              <span>${getAppLang() === "id" ? "Lihat foto" : "View photo"}</span>
             </button>
             <button id="editAvatarOptChange" class="edit-avatar-opt" type="button" role="menuitem">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-              <span>Change photo</span>
+              <span>${getAppLang() === "id" ? "Ubah foto" : "Change photo"}</span>
             </button>
             <button id="editAvatarOptRemove" class="edit-avatar-opt is-danger" type="button" role="menuitem" ${draftAvatar ? '' : 'hidden'}>
               ${APP_SVG_ICONS.trash}
-              <span>Remove photo</span>
+              <span>${getAppLang() === "id" ? "Hapus foto" : "Remove photo"}</span>
             </button>
           </div>
         </div>
-        <p class="edit-avatar-hint">Tap photo for options</p>
+        <p class="edit-avatar-hint">${getAppLang() === "id" ? "Ketuk foto untuk opsi" : "Tap photo for options"}</p>
       </div>
 
       <div class="sheet-input-group">
         <div class="sheet-input-cell">
           <div class="field-label-row">
-            <label class="auth-label" for="editDisplayNameInput">Display Name</label>
+            <label class="auth-label" for="editDisplayNameInput">${getAppLang() === "id" ? "Nama Tampilan" : "Display Name"}</label>
             <span id="editNameCounter" class="field-char-counter">${initialName.length}/30</span>
           </div>
           <input
@@ -2545,7 +2518,7 @@ async function openEditProfileModal() {
             type="text"
             maxlength="30"
             value="${escapeHtmlAttr(initialName)}"
-            placeholder="Optional, e.g. Alex"
+            placeholder="${getAppLang() === "id" ? "Opsional, mis. Alex" : "Optional, e.g. Alex"}"
           >
         </div>
 
@@ -2559,25 +2532,25 @@ async function openEditProfileModal() {
             class="auth-textarea"
             rows="3"
             maxlength="140"
-            placeholder="A short note about yourself..."
+            placeholder="${getAppLang() === "id" ? "Catatan singkat tentang dirimu..." : "A short note about yourself..."}"
           >${escapeHtmlText(initialBio)}</textarea>
         </div>
 
         <div class="sheet-input-cell">
           <div class="field-label-row">
-            <label class="auth-label" for="editGenderSelect">Gender</label>
+            <label class="auth-label" for="editGenderSelect">${getAppLang() === "id" ? "Jenis Kelamin" : "Gender"}</label>
           </div>
           <select id="editGenderSelect" class="sheet-select-field">
-            <option value="" ${initialGender === "" ? "selected" : ""}>Prefer not to say</option>
-            <option value="male" ${initialGender === "male" ? "selected" : ""}>Male</option>
-            <option value="female" ${initialGender === "female" ? "selected" : ""}>Female</option>
-            <option value="other" ${initialGender === "other" ? "selected" : ""}>Other</option>
+            <option value="" ${initialGender === "" ? "selected" : ""}>${getAppLang() === "id" ? "Memilih tidak menyebutkan" : "Prefer not to say"}</option>
+            <option value="male" ${initialGender === "male" ? "selected" : ""}>${getAppLang() === "id" ? "Laki-laki" : "Male"}</option>
+            <option value="female" ${initialGender === "female" ? "selected" : ""}>${getAppLang() === "id" ? "Perempuan" : "Female"}</option>
+            <option value="other" ${initialGender === "other" ? "selected" : ""}>${getAppLang() === "id" ? "Lainnya" : "Other"}</option>
           </select>
         </div>
 
         <div class="sheet-input-cell">
           <div class="field-label-row">
-            <label class="auth-label" for="editBirthdayInput">Birthday</label>
+            <label class="auth-label" for="editBirthdayInput">${getAppLang() === "id" ? "Tanggal Lahir" : "Birthday"}</label>
           </div>
           <div class="birthday-typed-row">
             <input id="editBirthDay" class="birthday-typed-input" type="text" inputmode="numeric" maxlength="2" placeholder="DD" value="${escapeHtmlAttr(initBDay)}" aria-label="Birth day">
@@ -2597,14 +2570,16 @@ async function openEditProfileModal() {
     closeModal(null);
   }
 
-  $("modalTitle").textContent = "Edit Profile";
+  $("modalTitle").textContent = getAppLang() === "id" ? "Edit Profil" : "Edit Profile";
   $("modalBody").innerHTML = html;
   $("modalActions").innerHTML = "";
+  $("appModal").classList.add("is-fullpage");
+  pushBackSentinel("appModal");
   renderAvatarElement($("settingsStripAvatarImg"), $("settingsStripAvatarFallback"), currentProfile.avatar_url);
   $("settingsCopyIdBtn")?.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(currentProfile.id);
-      if ($("settingsStatusText")) $("settingsStatusText").textContent = "ID copied to clipboard.";
+      if ($("settingsStatusText")) $("settingsStatusText").textContent = getAppLang() === "id" ? "ID disalin." : "ID copied to clipboard.";
     } catch {
       if ($("settingsStatusText")) $("settingsStatusText").textContent = `Your ID: ${currentProfile.id}`;
     }
@@ -2615,13 +2590,13 @@ async function openEditProfileModal() {
   const cancelBtn = document.createElement("button");
   cancelBtn.type = "button";
   cancelBtn.className = "modal-action-btn";
-  cancelBtn.innerHTML = `<svg class="btn-inline-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span>Cancel</span>`;
+  cancelBtn.innerHTML = `<svg class="btn-inline-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span>${getAppLang() === "id" ? "Batal" : "Cancel"}</span>`;
   cancelBtn.addEventListener("click", () => closeModal(null));
 
   const saveBtn = document.createElement("button");
   saveBtn.type = "button";
   saveBtn.className = "modal-action-btn primary";
-  saveBtn.innerHTML = `<svg class="btn-inline-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Save Changes</span>`;
+  saveBtn.innerHTML = `<svg class="btn-inline-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>${getAppLang() === "id" ? "Simpan Perubahan" : "Save Changes"}</span>`;
 
   $("modalActions").append(cancelBtn, saveBtn);
 
@@ -2697,7 +2672,7 @@ async function openEditProfileModal() {
 
   saveBtn.addEventListener("click", async () => {
     const rawNextName = String($("editDisplayNameInput")?.value || "").trim().slice(0, 30);
-    const nextName = rawNextName || "Anonymous";
+    const nextName = rawNextName || "Member";
     const nextBio = String($("editBioInput")?.value || "").trim().slice(0, 140);
 
     saveBtn.disabled = true;
@@ -2784,7 +2759,7 @@ async function openSettingsModal(initialView = "main") {
   const renderBlockedListHtml = () => {
     const blocked = getBlockedUsers();
     if (blocked.length === 0) {
-      return '<p class="blocked-empty-text">No blocked users yet.</p>';
+      return `<p class="blocked-empty-text">${t("settings_no_blocked")}</p>`;
     }
     return blocked.map((u) => `
       <div class="blocked-user-row" data-blocked-id="${escapeHtmlAttr(u.id)}">
@@ -2797,12 +2772,7 @@ async function openSettingsModal(initialView = "main") {
     `).join("");
   };
 
-  const renderSubHeader = (title) => `
-    <div class="settings-subpage-nav">
-      <button id="settingsBackBtn" type="button" class="settings-back-btn icon-only-btn" aria-label="Back to settings" title="Back">←</button>
-      <span class="settings-subpage-label">${escapeHtmlText(title)}</span>
-    </div>
-  `;
+  const renderSubHeader = () => "";
 
   const renderMainHtml = () => `
     <div class="settings-modal-body">
@@ -2817,14 +2787,31 @@ async function openSettingsModal(initialView = "main") {
         <button id="settingsCopyIdBtn" class="auth-secondary-btn icon-only-btn" type="button" aria-label="Copy ID" title="Copy ID"><svg class="btn-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
       </div>
 
-      <p class="settings-group-title">SOUND &amp; FEEDBACK</p>
+      <p class="settings-group-title">${t("settings_lang_group")}</p>
+      <div class="settings-group-card">
+        <div class="settings-group-row settings-toggle-row">
+          <div class="settings-row-left">
+            <svg class="settings-row-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5a14.5 14.5 0 0 1 0 19"/><path d="M12 2.5a14.5 14.5 0 0 0 0 19"/></svg>
+            <div class="settings-toggle-meta">
+              <span>${t("settings_lang_title")}</span>
+              <small>${t("settings_lang_desc")}</small>
+            </div>
+          </div>
+          <div class="settings-lang-switch" role="group" aria-label="Language">
+            <button type="button" class="settings-lang-btn${getAppLang() === "en" ? " is-active" : ""}" data-set-lang="en">EN</button>
+            <button type="button" class="settings-lang-btn${getAppLang() === "id" ? " is-active" : ""}" data-set-lang="id">ID</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="settings-group-title">${t("settings_sound_group")}</p>
       <div class="settings-group-card">
         <div class="settings-group-row settings-toggle-row">
           <div class="settings-row-left">
             ${APP_SVG_ICONS.volume}
             <div class="settings-toggle-meta">
-              <span>Sound Effects</span>
-              <small>Tap, send, back, cancel, delete &amp; reactions</small>
+              <span>${t("settings_sfx")}</span>
+              <small>${t("settings_sfx_desc")}</small>
             </div>
           </div>
           <label class="settings-switch" aria-label="Toggle tap sound">
@@ -2836,8 +2823,8 @@ async function openSettingsModal(initialView = "main") {
           <div class="settings-row-left">
             ${APP_SVG_ICONS.bell}
             <div class="settings-toggle-meta">
-              <span>Notification Sound</span>
-              <small>Chime on new messages &amp; tags</small>
+              <span>${t("settings_notif_sound")}</span>
+              <small>${t("settings_notif_desc")}</small>
             </div>
           </div>
           <label class="settings-switch" aria-label="Toggle notification sound">
@@ -2845,42 +2832,55 @@ async function openSettingsModal(initialView = "main") {
             <span class="settings-switch-slider"></span>
           </label>
         </div>
+        <div class="settings-group-row settings-toggle-row">
+          <div class="settings-row-left">
+            ${APP_SVG_ICONS.bell}
+            <div class="settings-toggle-meta">
+              <span>${t("settings_push")}</span>
+              <small id="settingsPushHint">${getPushStatusHint()}</small>
+            </div>
+          </div>
+          <label class="settings-switch" aria-label="Toggle push notifications">
+            <input id="settingsPushNotifToggle" type="checkbox" data-sound-toggle="push" ${isPushToggleChecked() ? "checked" : ""}>
+            <span class="settings-switch-slider"></span>
+          </label>
+        </div>
       </div>
 
-      <p class="settings-group-title">ACCOUNT &amp; EXPERIENCE</p>
+      <p class="settings-group-title">${t("settings_account_group")}</p>
       <div class="settings-group-card">
         <button type="button" class="settings-group-row" data-settings-nav="account">
-          <span class="settings-row-left">${APP_SVG_ICONS.lock}<span>Account &amp; Password</span></span>
+          <span class="settings-row-left">${APP_SVG_ICONS.lock}<span>${t("settings_account_pw")}</span></span>
           <span class="settings-row-chevron">›</span>
         </button>
 
         <button type="button" class="settings-group-row" data-settings-nav="my_privacy">
-          <span class="settings-row-left">${APP_SVG_ICONS.shield}<span>Profile Privacy</span></span>
+          <span class="settings-row-left">${APP_SVG_ICONS.shield}<span>${t("settings_profile_privacy")}</span></span>
           <span class="settings-row-chevron">›</span>
         </button>
 
         <button type="button" class="settings-group-row" data-settings-nav="blocked">
-          <span class="settings-row-left">${APP_SVG_ICONS.ban}<span>Blocked Users</span></span>
+          <span class="settings-row-left">${APP_SVG_ICONS.ban}<span>${t("settings_blocked")}</span></span>
           <span class="settings-row-chevron">›</span>
         </button>
       </div>
 
-      <p class="settings-group-title">HELP &amp; INFORMATION</p>
+      <p class="settings-group-title">${t("settings_help_group")}</p>
       <div class="settings-group-card">
         <button type="button" class="settings-group-row" data-settings-nav="help">
-          <span class="settings-row-left">${APP_SVG_ICONS.help}<span>Help Center</span></span>
+          <span class="settings-row-left">${APP_SVG_ICONS.help}<span>${t("settings_help")}</span></span>
           <span class="settings-row-chevron">›</span>
         </button>
         <button type="button" class="settings-group-row" data-settings-nav="about">
-          <span class="settings-row-left">${APP_SVG_ICONS.info}<span>About STRANGER</span></span>
+          <span class="settings-row-left">${APP_SVG_ICONS.info}<span>${t("settings_about")}</span></span>
           <span class="settings-row-chevron">›</span>
         </button>
         <button type="button" class="settings-group-row" data-settings-nav="privacy">
-          <span class="settings-row-left">${APP_SVG_ICONS.shield}<span>Privacy Policy</span></span>
+          <span class="settings-row-left">${APP_SVG_ICONS.shield}<span>${t("settings_privacy")}</span></span>
           <span class="settings-row-chevron">›</span>
         </button>
         <button type="button" class="settings-group-row" data-settings-nav="rules">
-          <span class="settings-row-left">${APP_SVG_ICONS.doc}<span>Terms of Use</span></span>
+          <span class="settings-row-left">${APP_SVG_ICONS.doc}<span>${t("settings_terms")}</span></span>
           <span class="settings-row-chevron">›</span>
         </button>
       </div>
@@ -2889,7 +2889,7 @@ async function openSettingsModal(initialView = "main") {
 
       <div class="settings-group-card">
         <button id="settingsLogoutBtn" class="settings-group-row settings-logout-row" type="button">
-          <span class="settings-row-left">${APP_SVG_ICONS.logout}<span>Log Out / Switch ID</span></span>
+          <span class="settings-row-left">${APP_SVG_ICONS.logout}<span>${t("settings_logout")}</span></span>
           <span class="settings-row-chevron">›</span>
         </button>
       </div>
@@ -2901,25 +2901,25 @@ async function openSettingsModal(initialView = "main") {
       ${renderSubHeader("Account & Security")}
       <div class="password-change-box">
         ${hasExistingPassword ? `
-          <label class="auth-label" for="settingsCurrentPasswordInput">Current Password</label>
+          <label class="auth-label" for="settingsCurrentPasswordInput">${t("settings_cur_pw")}</label>
           <input
             id="settingsCurrentPasswordInput"
             class="auth-input full-width"
             type="password"
             maxlength="64"
-            placeholder="Enter current password"
+            placeholder="${t("settings_cur_pw_ph")}"
           >
         ` : ""}
-        <label class="auth-label" for="settingsNewPasswordInput">${hasExistingPassword ? "New Password" : "Set Password"} (min 6 chars)</label>
+        <label class="auth-label" for="settingsNewPasswordInput">${hasExistingPassword ? t("settings_new_pw") : t("settings_set_pw")}</label>
         <input
           id="settingsNewPasswordInput"
           class="auth-input full-width"
           type="password"
           maxlength="64"
-          placeholder="Minimum 6 characters"
+          placeholder="${t("settings_min6_ph")}"
         >
         <button id="settingsSavePasswordBtn" class="auth-primary-btn full-width" type="button">
-          Save Password
+          ${t("settings_save_pw")}
         </button>
       </div>
       <div id="settingsStatusText" class="status auth-status"></div>
@@ -2963,17 +2963,28 @@ async function openSettingsModal(initialView = "main") {
 
   const renderInfoHtml = (pageKey, title) => {
     const infoBody = pageKey === "help"
-      ? `
-        <p class="legal-meta">FAQ &amp; SUPPORT · STRANGER</p>
-        <h3>How do Random IDs work?</h3>
-        <p>Your account uses a unique Random ID (str-xxxxxx) and password—no email or phone number required. Save your ID to sign in from any device.</p>
-        <h3>1-on-1, Global &amp; Friend Chat</h3>
-        <p>STRANGER CHAT pairs you randomly for anonymous text chat. STRANGER CHAT GLOBAL is a 24/7 shared room. When two users follow each other (mutual), Friend Chat unlocks with photos, videos, voice notes, and 24-hour Stories.</p>
-        <h3>Privacy, Blocking &amp; Reporting</h3>
-        <p>Phone numbers, emails, and links are blocked across all rooms. You can unfollow, clear your chat view, report, or block users anytime from the chat menu or Settings → Blocked Users.</p>
-
-      `
-      : (legalPages[pageKey] || "");
+      ? (getAppLang() === "id" ? `
+        <p class="legal-meta">BANTUAN &amp; PANDUAN · STRANGER</p>
+        <h3>Menemukan Teman &amp; Ruang Obrolan</h3>
+        <p>Gabung ke Ruang Global 24/7 untuk berkenalan dan ngobrol santai, atau coba Obrolan Acak 1-on-1 sebagai pemecah suasana. Ikuti orang yang cocok denganmu—begitu saling mengikuti (mutual), Chat Teman terbuka lengkap dengan foto, video, pesan suara, dan Cerita 24 jam.</p>
+        <h3>Grup &amp; Komunitas</h3>
+        <p>Buat grup chat untuk circle atau minat yang sama. Admin Grup dapat mengundang teman, mengedit info grup, menunjuk Moderator, dan meninjau permintaan anggota agar komunitas tetap nyaman dan rapi.</p>
+        <h3>Masuk Cepat dengan STRANGER ID</h3>
+        <p>Akunmu memakai STRANGER ID unik (str-xxxxxx) dan kata sandi sehingga mudah bergabung tanpa perlu email atau nomor HP. Simpan ID-mu untuk masuk dari perangkat mana saja.</p>
+        <h3>Keamanan, Media &amp; Pemblokiran</h3>
+        <p>Foto, video, pesan suara, dan Cerita otomatis kedaluwarsa setelah 24 jam. Nomor HP, email, dan tautan luar diblokir di seluruh ruangan. Kamu bisa melaporkan atau memblokir siapa saja kapan pun dari menu chat atau Pengaturan → Pengguna Diblokir.</p>
+      ` : `
+        <p class="legal-meta">HELP &amp; GUIDE · STRANGER</p>
+        <h3>Finding Friends &amp; Spaces</h3>
+        <p>Join the 24/7 Global Room to meet people and hang out, or try 1-on-1 Random Chat as a quick ice-breaker. Follow people you click with—once you follow each other mutually, Friend Chat unlocks with photos, videos, voice notes, and 24-hour Stories.</p>
+        <h3>Groups &amp; Communities</h3>
+        <p>Create group chats for your circle or shared interests. Group Admins can invite friends, edit group info, assign Moderators, and review member requests to keep every community friendly and organized.</p>
+        <h3>Quick Sign-In with STRANGER ID</h3>
+        <p>Your account uses a unique STRANGER ID (str-xxxxxx) and password so you can join easily without needing an email or phone number. Save your ID to sign in from any device.</p>
+        <h3>Safety, Media &amp; Blocking</h3>
+        <p>Shared photos, videos, voice notes, and Stories automatically expire after 24 hours. Phone numbers, emails, and external links are blocked across rooms. You can report or block anyone anytime from the chat menu or Settings → Blocked Users.</p>
+      `)
+      : ((getAppLang() === "id" && legalPagesId[pageKey]) ? legalPagesId[pageKey] : (legalPages[pageKey] || ""));
     return `
       <div class="settings-modal-body">
         ${renderSubHeader(title)}
@@ -2991,19 +3002,23 @@ async function openSettingsModal(initialView = "main") {
     currentView = view;
     if (prevView === "main" && view !== "main") {
       pushBackSentinel("settingsSubpage");
+    } else if (prevView !== "main" && view === "main") {
+      syncPopBackSentinel("settingsSubpage");
     }
+    window._settingsSubpageBackHandler = view === "main" ? null : () => renderView("main");
+    syncModalHeaderBackBtn(view !== "main" ? () => renderView("main") : null);
     const titlesMap = {
-      main: "Settings",
-      account: "Account",
-      my_privacy: "Profile Privacy",
-      keyboard: "Keyboard Settings",
-      blocked: "Blocked Users",
-      help: "Help Center",
-      about: "About STRANGER",
-      privacy: "Privacy Policy",
-      rules: "Terms of Use"
+      main: t("settings_title"),
+      account: t("settings_account_title"),
+      my_privacy: t("settings_profile_privacy"),
+      keyboard: t("settings_keyboard_title"),
+      blocked: t("settings_blocked"),
+      help: t("settings_help"),
+      about: t("settings_about"),
+      privacy: t("settings_privacy"),
+      rules: t("settings_terms")
     };
-    $("modalTitle").textContent = titlesMap[view] || "Settings";
+    $("modalTitle").textContent = titlesMap[view] || t("settings_title");
 
     if (view === "my_privacy") {
       const pAvatar = getEffectivePrivacyLevel(currentProfile, "privacy_avatar");
@@ -3011,9 +3026,9 @@ async function openSettingsModal(initialView = "main") {
       const pGender = getEffectivePrivacyLevel(currentProfile, "privacy_gender");
       const pBirthday = getEffectivePrivacyLevel(currentProfile, "privacy_birthday");
       const mkOpts = (val) => `
-        <option value="everyone" ${val === "everyone" ? "selected" : ""}>Everyone</option>
-        <option value="followers" ${val === "followers" ? "selected" : ""}>Followers only</option>
-        <option value="nobody" ${val === "nobody" ? "selected" : ""}>Only me</option>
+        <option value="everyone" ${val === "everyone" ? "selected" : ""}>${t("priv_everyone")}</option>
+        <option value="followers" ${val === "followers" ? "selected" : ""}>${t("priv_followers")}</option>
+        <option value="nobody" ${val === "nobody" ? "selected" : ""}>${t("priv_only_me")}</option>
       `;
       $("modalBody").innerHTML = `
         <div class="settings-modal-body">
@@ -3081,6 +3096,40 @@ async function openSettingsModal(initialView = "main") {
         const enabled = Boolean(e.target.checked);
         setNotifSoundEnabled(enabled);
         if (enabled) playNotificationChime({ force: true });
+      });
+
+      $("settingsPushNotifToggle")?.addEventListener("change", async (e) => {
+        const input = e.target;
+        const hintEl = $("settingsPushHint");
+        const wantEnable = Boolean(input.checked);
+        input.disabled = true;
+        if (hintEl) hintEl.textContent = wantEnable ? "Enabling..." : "Disabling...";
+        try {
+          if (wantEnable) {
+            await enablePushNotifications();
+            if (hintEl) hintEl.textContent = "Alerts active when app is closed";
+            callFriendsApi("send_test_push", {}).catch(() => {});
+          } else {
+            await disablePushNotifications();
+            if (hintEl) hintEl.textContent = "Get alerts even when app is closed";
+          }
+        } catch (err) {
+          input.checked = !wantEnable;
+          if (hintEl) hintEl.textContent = err?.message || "Could not update notifications";
+        } finally {
+          input.disabled = false;
+        }
+      });
+
+      document.querySelectorAll("#modalBody [data-set-lang]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const nextLang = btn.getAttribute("data-set-lang");
+          if (nextLang) {
+            setAppLang(nextLang);
+            renderView(currentView);
+            if (currentView === "main" && $("modalTitle")) $("modalTitle").textContent = t("settings_title");
+          }
+        });
       });
 
       document.querySelectorAll("[data-settings-nav]").forEach((btn) => {
@@ -3399,12 +3448,12 @@ async function uploadVideoToStorage(file, folder = "videos") {
   }
   return data.publicUrl;
 }
-const MAX_VIDEO_SECONDS = 60;
+const MAX_VIDEO_SECONDS = 30;
 const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm"];
 
 // VOICE NOTE STATE
-const MAX_VOICE_BYTES = 5 * 1024 * 1024;
-const MAX_VOICE_SECONDS = 60;
+const MAX_VOICE_BYTES = Infinity;
+const MAX_VOICE_SECONDS = Infinity;
 
 let mediaRecorder = null;
 let voiceStream = null;
@@ -3784,7 +3833,7 @@ function setMediaArrowState(container, isOpen) {
     ".photo-message-arrow, .video-message-arrow"
   );
   if (arrow) {
-    arrow.textContent = isOpen ? "⌄" : "›";
+    arrow.classList.toggle("is-open", Boolean(isOpen));
   }
 }
 
@@ -3965,7 +4014,7 @@ async function startVoiceRecording() {
   voiceTimerInterval = setInterval(() => {
     voiceSeconds += 1;
     updateVoiceTimerUI();
-    if (voiceSeconds >= MAX_VOICE_SECONDS) {
+    if (Number.isFinite(MAX_VOICE_SECONDS) && voiceSeconds >= MAX_VOICE_SECONDS) {
       stopVoiceRecording("send");
     }
   }, 1000);
@@ -3995,10 +4044,7 @@ function blobToDataUrl(blob) {
 
 async function sendGlobalVoiceNote(blob, durationSeconds) {
   if (!blob || sendingVoice || activeChatMode !== "global" || !currentProfile) return;
-  if (blob.size > 1.5 * 1024 * 1024) {
-    setChatNotice("Global Chat voice note limit is 1.5 MB.", 4000);
-    return;
-  }
+
 
   sendingVoice = true;
   setChatNotice("Sending voice note...");
@@ -4007,7 +4053,7 @@ async function sendGlobalVoiceNote(blob, durationSeconds) {
     ? crypto.randomUUID()
     : ("gv-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8));
   const rawAvatar = (currentProfile.avatar_url || "").trim();
-  const senderName = (currentProfile.display_name || "").trim() || "Anonymous";
+  const senderName = (currentProfile.display_name || "").trim() || "Member";
   const createdAt = new Date().toISOString();
 
   try {
@@ -4105,10 +4151,7 @@ async function sendVoiceNote(blob, durationSeconds) {
 
   if (!blob || sendingVoice || !conversationId) return;
 
-  if (blob.size > MAX_VOICE_BYTES) {
-    setChatNotice("Voice note size limit is 5 MB.", 4000);
-    return;
-  }
+
 
   sendingVoice = true;
   setChatNotice("Sending voice note...");
@@ -4302,7 +4345,7 @@ function renderVoiceMessageCard(message) {
 
   const badgeLabel = document.createElement("span");
   badgeLabel.className = "voice-badge-label";
-  badgeLabel.textContent = "VOICE";
+  badgeLabel.textContent = t("media_voice");
 
   metaRow.append(timeLabel, badgeLabel);
   trackWrap.append(barTrack, metaRow);
@@ -5334,6 +5377,230 @@ function startSearchTimers() {
   }, 3600);
 }
 
+
+function syncMatchOverlayAvatars() {
+  const youImg = $("matchYouAvatarImg");
+  const youFallback = $("matchYouAvatarFallback");
+  renderAvatarElement(youImg, youFallback, currentProfile?.avatar_url || null);
+
+  const overlay = $("randomMatchOverlay");
+  const card = $("strangerChatCard");
+  if (overlay) overlay.classList.remove("is-matched");
+  if (card) card.classList.remove("is-matched");
+
+  const badge = $("matchPartnerBadge");
+  if (badge) badge.textContent = "???";
+
+  const titleEl = $("randomMatchTitle");
+  if (titleEl) titleEl.textContent = "Finding a Stranger";
+
+  const pImg = $("matchPartnerAvatarImg");
+  const pFallback = $("matchPartnerAvatarFallback");
+  if (pImg) {
+    pImg.hidden = true;
+    pImg.style.display = "none";
+    pImg.removeAttribute("src");
+  }
+  if (pFallback) {
+    pFallback.hidden = false;
+    pFallback.style.display = "flex";
+    pFallback.classList.add("is-question");
+    pFallback.innerHTML = "?";
+  }
+}
+
+async function resolveMatchPartnerAvatar(payload) {
+  const candidate = payload?.partner || payload?.partnerProfile || null;
+  let avatarUrl = String(
+    candidate?.avatar_url ||
+    candidate?.avatar ||
+    payload?.partnerAvatarUrl ||
+    payload?.partner_avatar_url ||
+    partnerProfile?.avatar_url ||
+    ""
+  ).trim();
+  const pid = String(
+    candidate?.id ||
+    payload?.partnerId ||
+    payload?.partner_id ||
+    partnerProfile?.id ||
+    ""
+  ).trim();
+
+  if (pid && pid !== currentProfile?.id) {
+    try {
+      const [apiRes, rpcRes] = await Promise.allSettled([
+        callProfileApi("get_public_profile", { targetId: pid }),
+        supabase.rpc("get_profile_privacy_meta", { p_target_id: pid })
+      ]);
+      const p = apiRes.status === "fulfilled" ? apiRes.value?.profile : null;
+      const rpcRow = (rpcRes.status === "fulfilled" && !rpcRes.value?.error)
+        ? (Array.isArray(rpcRes.value?.data) ? rpcRes.value.data[0] : rpcRes.value?.data)
+        : null;
+      const effectivePrivacy = (rpcRow?.privacy_avatar || p?.privacy_avatar || "everyone");
+      if (effectivePrivacy !== "everyone") {
+        // Respect partner's privacy setting in anonymous Random Chat
+        partnerProfile = {
+          id: pid,
+          display_name: (p?.display_name || candidate?.display_name || "Stranger").trim(),
+          avatar_url: null,
+          bio: ""
+        };
+        return null;
+      }
+      if (p?.avatar_url) {
+        avatarUrl = String(p.avatar_url).trim();
+        partnerProfile = {
+          id: p.id || pid,
+          display_name: (p.display_name || "").trim() || "Stranger",
+          avatar_url: avatarUrl,
+          bio: (p.bio || "").trim()
+        };
+      }
+    } catch {}
+  }
+  return avatarUrl || null;
+}
+
+async function exchangeMatchAvatarRealtime(conversationId, timeoutMs = 1500) {
+  if (!conversationId || typeof supabase === "undefined") return null;
+  const myPrivacy = getEffectivePrivacyLevel(currentProfile, "privacy_avatar");
+  const myAvatar = (myPrivacy === "everyone" && currentProfile?.avatar_url)
+    ? String(currentProfile.avatar_url).trim()
+    : "";
+  const myPayload = {
+    senderId: currentProfile?.id || "",
+    avatar_url: myAvatar.length <= 120000 ? myAvatar : "",
+    hasAvatar: Boolean(myAvatar)
+  };
+
+  return await new Promise((resolve) => {
+    let settled = false;
+    let tempCh = null;
+    let timer = null;
+    let resendTimer = null;
+
+    const done = (result) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (resendTimer) clearInterval(resendTimer);
+      if (tempCh) {
+        try { supabase.removeChannel(tempCh); } catch {}
+      }
+      resolve(result || null);
+    };
+
+    timer = setTimeout(() => done(null), timeoutMs);
+
+    try {
+      tempCh = supabase
+        .channel(`stranger-${conversationId}`, {
+          config: {
+            broadcast: { self: false },
+            presence: { key: currentProfile?.id || token || ("match-" + Math.random().toString(36).slice(2, 8)) }
+          }
+        })
+        .on("broadcast", { event: "profile_sync" }, async ({ payload: p }) => {
+          if (!p) return;
+          const sid = String(p.senderId || "").trim();
+          if (sid && currentProfile?.id && sid === currentProfile.id) return;
+          let url = String(p.avatar_url || "").trim();
+          if (!url && p.hasAvatar && sid) {
+            try {
+              const res = await callProfileApi("get_public_profile", { targetId: sid });
+              if (res?.profile?.avatar_url) url = String(res.profile.avatar_url).trim();
+            } catch {}
+          }
+          if (sid) {
+            partnerProfile = {
+              id: sid,
+              display_name: "Stranger",
+              avatar_url: url || null,
+              bio: ""
+            };
+          }
+          // Reply once so the other peer gets our avatar too
+          try { tempCh.send({ type: "broadcast", event: "profile_sync", payload: { ...myPayload, display_name: (currentProfile?.display_name || "").trim() || "Stranger", requestReply: false } }); } catch {}
+          done(url || null);
+        })
+        .on("presence", { event: "sync" }, async () => {
+          if (settled || !tempCh?.presenceState) return;
+          const st = tempCh.presenceState();
+          for (const entries of Object.values(st)) {
+            if (!Array.isArray(entries)) continue;
+            for (const entry of entries) {
+              const sid = String(entry?.senderId || "").trim();
+              if (!sid || (currentProfile?.id && sid === currentProfile.id)) continue;
+              try {
+                const res = await callProfileApi("get_public_profile", { targetId: sid });
+                const url = res?.profile?.avatar_url ? String(res.profile.avatar_url).trim() : "";
+                if (url) {
+                  partnerProfile = { id: sid, display_name: "Stranger", avatar_url: url, bio: "" };
+                  done(url);
+                  return;
+                }
+              } catch {}
+            }
+          }
+        })
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            const reqPayload = { ...myPayload, display_name: (currentProfile?.display_name || "").trim() || "Stranger", requestReply: true };
+            try { tempCh.track?.({ senderId: currentProfile?.id || "", display_name: reqPayload.display_name }); } catch {}
+            try { tempCh.send({ type: "broadcast", event: "profile_sync", payload: reqPayload }); } catch {}
+            resendTimer = setInterval(() => {
+              if (settled) return;
+              try { tempCh.send({ type: "broadcast", event: "profile_sync", payload: reqPayload }); } catch {}
+            }, 400);
+          }
+        });
+    } catch {
+      done(null);
+    }
+  });
+}
+
+async function playMatchRevealAndOpen(payload) {
+  playMatchSound();
+  updatePartnerProfileFromPayload(payload);
+
+  const overlay = $("randomMatchOverlay");
+  const card = $("strangerChatCard");
+  const isOverlayVisible = overlay && !overlay.hidden;
+
+  if (isOverlayVisible) {
+    if (card) card.classList.add("is-matched");
+    if (overlay) overlay.classList.add("is-matched");
+
+    const badge = $("matchPartnerBadge");
+    if (badge) badge.textContent = "Stranger";
+
+    const titleEl = $("randomMatchTitle");
+    if (titleEl) titleEl.textContent = "Stranger Found!";
+
+    setSearchStatusText("Connected! Starting chat...");
+
+    const pImg = $("matchPartnerAvatarImg");
+    const pFallback = $("matchPartnerAvatarFallback");
+    if (pImg) { pImg.hidden = true; pImg.style.display = "none"; pImg.removeAttribute("src"); }
+    if (pFallback) {
+      pFallback.hidden = false;
+      pFallback.style.display = "flex";
+      pFallback.classList.remove("is-question");
+      pFallback.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg>';
+    }
+
+    await delay(850);
+  }
+
+  await openChat(payload.conversationId);
+}
+
+function syncRandomHeaderAvatar() {
+  // Keep Random Chat 100% anonymous (STRANGER logo in header)
+}
+
 function setSearchingUI(active, options = {}) {
   searching = active;
 
@@ -5355,6 +5622,8 @@ function setSearchingUI(active, options = {}) {
   }
   saveRandomSearchState(active);
   if (active) {
+    window._randomSearchOpenedAt = Date.now();
+    syncMatchOverlayAvatars();
     pushBackSentinel("randomMatchOverlay");
   } else if (!options.skipPopHistory) {
     syncPopBackSentinel("randomMatchOverlay");
@@ -5394,112 +5663,150 @@ function setSearchingUI(active, options = {}) {
 // LEGAL PAGES
 // =========================
 
+const legalPagesId = {
+  about: `
+    <p class="legal-meta">TENTANG · STRANGER</p>
+    <h3>Apa itu STRANGER?</h3>
+    <p>STRANGER adalah ruang obrolan dan komunitas sosial yang dibuat agar kamu mudah menemukan teman baru, bergabung ke Ruang Global 24/7, dan membangun grup chat bersama circle-mu tanpa perlu email atau nomor HP.</p>
+    <h3>Identitas Simpel &amp; Privat</h3>
+    <p>Setiap akun menggunakan STRANGER ID unik (str-xxxxxx) dan kata sandi. Kamu bebas mengatur siapa yang dapat melihat foto profil, ID, jenis kelamin, maupun tanggal lahirmu melalui Pengaturan → Privasi Profil.</p>
+    <h3>Media 24 Jam</h3>
+    <p>Foto, video, pesan suara, dan Cerita yang dibagikan otomatis kedaluwarsa setelah 24 jam agar ruang obrolan tetap ringan dan nyaman.</p>
+  `,
+  privacy: `
+    <p class="legal-meta">KEBIJAKAN PRIVASI · STRANGER</p>
+    <h3>Data yang Disimpan</h3>
+    <p>Kami hanya menyimpan informasi dasar profil (STRANGER ID, nama tampilan, bio, foto profil, dan preferensi privasi) serta pesan yang diperlukan agar fitur obrolan dan grup berjalan.</p>
+    <h3>Media Sementara</h3>
+    <p>Semua foto, video, pesan suara, dan Cerita akan dibersihkan secara otomatis setelah 24 jam.</p>
+    <h3>Kontrol Pengguna</h3>
+    <p>Kamu dapat mengubah pengaturan privasi, memblokir pengguna, atau keluar dari akun kapan saja melalui menu Pengaturan.</p>
+  `,
+  rules: `
+    <p class="legal-meta">KETENTUAN PENGGUNAAN · STRANGER</p>
+    <h3>1. Saling Menghormati</h3>
+    <p>Dilarang melakukan pelecehan, ujaran kebencian, perundungan, atau ancaman terhadap pengguna lain di semua ruangan.</p>
+    <h3>2. Aman &amp; Bebas Spam</h3>
+    <p>Hindari penipuan, spam, serta penyebaran tautan atau informasi pribadi seperti nomor HP dan email di ruang publik.</p>
+    <h3>3. Pelaporan &amp; Penegakan</h3>
+    <p>Gunakan fitur Laporkan atau Blokir kapan pun ada pengguna yang melanggar aturan komunitas agar STRANGER tetap aman untuk semua.</p>
+  `
+};
+
 const legalPages = {
   privacy: `
     <p class="legal-meta">
-      STRANGER · Updated December 8, 2026
+      STRANGER · Updated December 27, 2026
     </p>
 
-    <h3>1. Zero-Email Identity</h3>
+    <h3>1. STRANGER ID Account</h3>
     <p>
-      STRANGER lets you sign up and connect using a generated Random ID
-      (str-xxxxxx) and password—no email address or phone number is collected.
+      STRANGER lets you create an account and join communities with a unique
+      STRANGER ID (str-xxxxxx) and password—no email address or phone number is
+      required to get started.
     </p>
 
-    <h3>2. Profile &amp; Social Data</h3>
+    <h3>2. Profile &amp; Community Data</h3>
     <p>
-      To support Friend Chat and mutual connections, STRANGER stores your chosen
-      display name, profile photo, bio, follow relationships, and 24-hour Stories.
+      To power friendships, profiles, and groups, STRANGER stores your chosen
+      display name, profile photo, bio, follow relationships, group memberships,
+      posts, and 24-hour Stories.
     </p>
 
-    <h3>3. Chats, Media &amp; Expiry</h3>
+    <h3>3. Chats, Groups &amp; Media Expiry</h3>
     <p>
-      1-on-1 Stranger Chat and Global Chat are text-only. Mutual followers in
-      Friend Chat can share text, photos, videos, and voice notes. Stories
-      automatically expire after 24 hours.
+      Global Room and 1-on-1 Random Chat keep conversations light and text-only.
+      Friend Chats and Group Communities support text, photos, videos, and voice
+      notes. Shared media and Stories automatically expire after 24 hours.
     </p>
 
     <h3>4. Contact &amp; Link Protection</h3>
     <p>
-      To protect user privacy and prevent spam, sharing phone numbers, email
-      addresses, and external links is blocked across all chat rooms and Stories.
+      To keep communities safe from spam and unwanted outreach, sharing phone
+      numbers, email addresses, and external links is blocked across chats and
+      Stories.
     </p>
 
-    <h3>5. Security &amp; User Control</h3>
+    <h3>5. Privacy &amp; User Control</h3>
     <p>
-      You can delete messages, clear your own chat history without affecting the
-      other person, unfollow, block, or report users at any time.
+      You stay in charge of your profile privacy settings, messages, and
+      connections. You can delete messages, clear your chat view, leave groups,
+      unfollow, block, or report users anytime.
     </p>
   `,
 
   rules: `
     <p class="legal-meta">
-      STRANGER · Terms of Use
+      STRANGER · Community Guidelines &amp; Terms
     </p>
 
     <p>
-      By using STRANGER, you agree to keep conversations respectful, safe, and
-      responsible across all rooms.
+      By using STRANGER, you agree to help keep every chat, group, and
+      community welcoming, respectful, and safe for everyone.
     </p>
 
     <h3>1. Respect Everyone</h3>
     <p>
       Harassment, hate speech, threats, bullying, or impersonation are strictly
-      prohibited.
+      prohibited in all rooms, groups, and profiles.
     </p>
 
-    <h3>2. No Scams or Spam</h3>
+    <h3>2. Keep Communities Safe</h3>
     <p>
-      Do not use STRANGER for fraud, extortion, solicitation, or repetitive spam.
+      Do not use STRANGER for fraud, scams, extortion, solicitation, or
+      repetitive spam that disrupts group conversations.
     </p>
 
     <h3>3. No Personal Contact Info or Links</h3>
     <p>
       Sharing phone numbers, email addresses, or external URLs is not allowed in
-      Stranger Chat, Global Chat, Friend Chat, or Stories.
+      Global Chat, Random Chat, Friend Chat, Group Chat, or Stories.
     </p>
 
-    <h3>4. Mutual Consent for Friend Chat</h3>
+    <h3>4. Mutual Friends &amp; Group Roles</h3>
     <p>
-      Direct messaging with media (photos, videos, voice notes) and Stories is
-      reserved for mutual followers. Respect boundaries and unfollow or block if
-      needed.
+      Direct Friend Chat with media and Stories is unlocked when both users
+      follow each other. Group Admins and Moderators help keep communities
+      positive—follow group expectations and respect boundaries.
     </p>
 
     <h3>5. Reporting &amp; Enforcement</h3>
     <p>
-      Use the Report or Block tools if someone violates these rules. Accounts
-      that abuse the platform may be restricted or removed.
+      Use the Report or Block tools whenever someone breaks these guidelines.
+      Members under review may be temporarily muted in groups, and accounts that
+      abuse the platform may be restricted or removed.
     </p>
   `,
 
   about: `
     <p class="legal-meta">
-      STRANGER · Meet as Strangers, Stay as Friends
+      STRANGER · Find Friends, Build Communities
     </p>
 
-    <h3>Start Anonymous. Connect Real.</h3>
+    <h3>Every Friendship Starts with a Stranger</h3>
     <p>
-      STRANGER begins with spontaneous, anonymous conversations—either 1-on-1
-      random chat or the 24/7 Global room—without requiring your email or phone
-      number.
+      STRANGER is a social chat and community space built to help you meet new
+      people, spark real conversations, and turn chance encounters into lasting
+      circles.
     </p>
 
-    <h3>From Strangers to Friends</h3>
+    <h3>Spaces to Connect &amp; Belong</h3>
     <p>
-      When a conversation clicks, follow each other. Once you mutually follow,
-      you unlock Friend Chat with photos, videos, voice notes, and 24-hour
-      Stories.
+      Hang out in the 24/7 Global Room, break the ice in 1-on-1 Random Chat,
+      follow people you connect with, and build your own Group Communities with
+      Admins and Moderators. Share moments with photos, videos, voice notes, and
+      24-hour Stories.
     </p>
 
-    <h3>Built for Privacy</h3>
+    <h3>Simple &amp; Safe by Design</h3>
     <p>
-      Your Random ID keeps you in control. Block, unfollow, or clear your chat
-      history anytime.
+      Sign in effortlessly with your STRANGER ID—no email or phone number
+      needed—while keeping full control over your profile privacy, blocked
+      users, and community spaces.
     </p>
 
     <p class="legal-brand">
-      MEET AS STRANGERS · STAY AS FRIENDS
+      FIND FRIENDS · BUILD COMMUNITIES
     </p>
   `
 };
@@ -5510,14 +5817,26 @@ const legalPages = {
 
 let modalReturnHandler = null;
 
-function closeModal(value = null) {
+function closeModal(value = null, options = {}) {
+  closeRowActionMenu();
+  window._settingsSubpageBackHandler = null;
+  syncModalHeaderBackBtn(null);
+  stopGroupInfoLivePoll();
+  window._groupInfoBusy = false;
   const wasOpen = $("appModal") && !$("appModal").hidden;
   const shouldReturn = value === null && typeof modalReturnHandler === "function";
   const returnFn = shouldReturn ? modalReturnHandler : null;
   modalReturnHandler = null;
 
   $("appModal").hidden = true;
-  if (wasOpen) syncPopBackSentinel("appModal");
+  if (wasOpen) {
+    if (options?.skipPopHistory) {
+      const idx = strangerNavStack.lastIndexOf("appModal");
+      if (idx !== -1) strangerNavStack.splice(idx, 1);
+    } else {
+      syncPopBackSentinel("appModal");
+    }
+  }
 
   if (modalResolver) {
     const resolve = modalResolver;
@@ -5528,13 +5847,161 @@ function closeModal(value = null) {
   const closingModalEl = $("appModal");
   if (closingModalEl && closingModalEl.hidden) {
     closingModalEl.classList.remove("is-fullpage");
+    closingModalEl.classList.remove("is-story-composer");
   }
   if (returnFn) {
     returnFn();
   }
 }
 
-const FULLPAGE_MODAL_PATTERN = /^(settings|group info|profile|edit profile|edit group|account|blocked users|add friends|kick requests|rejoin requests|help center|privacy policy|terms of use|about stranger|followers|following|new group)/i;
+const FULLPAGE_MODAL_PATTERN = /^(settings|pengaturan|group info|info grup|profile|profil|edit profile|edit profil|edit group|edit grup|account|akun|blocked users|pengguna diblokir|add friends|tambah teman|kick requests|rejoin requests|help center|pusat bantuan|privacy policy|kebijakan privasi|terms of use|ketentuan penggunaan|about stranger|tentang stranger|followers|pengikut|following|mengikuti|new group|grup baru)/i;
+
+
+const MODAL_ID_EXACT = {
+  "Unfollow": "Berhenti ikuti",
+  "Unfollow User": "Berhenti ikuti",
+  "Leave Group": "Keluar Grup",
+  "Delete Group": "Hapus Grup",
+  "Delete Chat": "Hapus Chat",
+  "Delete": "Hapus",
+  "Delete for Everyone": "Hapus untuk Semua",
+  "Block": "Blokir",
+  "Block User": "Blokir Pengguna",
+  "Unblock": "Buka Blokir",
+  "Unblock User": "Buka Blokir",
+  "Report User": "Laporkan Pengguna",
+  "Confirm Report": "Konfirmasi Laporan",
+  "Submit Report": "Kirim Laporan",
+  "Report Submitted": "Laporan Terkirim",
+  "Report Failed": "Laporan Gagal",
+  "Clear Chat": "Hapus Semua Chat",
+  "Clear all chat": "Hapus Semua Chat",
+  "Clear": "Hapus",
+  "End Conversation": "Akhiri Obrolan",
+  "End": "Akhiri",
+  "Find New Partner": "Cari Teman Baru",
+  "Create Group": "Buat Grup",
+  "Log Out": "Keluar",
+  "Log Out / Switch ID": "Keluar / Ganti ID",
+  "Cancel": "Batal",
+  "Close": "Tutup",
+  "Confirm": "Konfirmasi",
+  "Save": "Simpan",
+  "Remove": "Hapus",
+  "Remove Member": "Keluarkan Anggota",
+  "Pin Chat": "Sematkan Chat",
+  "Unpin Chat": "Lepas Sematan",
+  "Pin to Top": "Sematkan ke Atas",
+  "Unpin": "Lepas",
+  "Yes": "Ya",
+  "No": "Tidak",
+  "OK": "OK",
+  "Error": "Terjadi Kesalahan",
+  "Success": "Berhasil",
+  "Harassment": "Pelecehan",
+  "Scam / Fraud": "Penipuan",
+  "Spam": "Spam",
+  "Threats": "Ancaman",
+  "Inappropriate messages": "Pesan tidak pantas",
+  "Other": "Lainnya",
+  "Account Banned": "Akun Dinonaktifkan",
+  "Account Warning": "Peringatan Akun",
+  "Active Random Chat": "Obrolan Acak Aktif",
+  "Cancel Failed": "Gagal Membatalkan",
+  "Clear All Chat": "Hapus Semua Chat",
+  "Clear All": "Hapus Semua",
+  "Conversation Ended": "Obrolan Berakhir",
+  "Delete Message": "Hapus Pesan",
+  "Invalid ID": "ID Tidak Valid",
+  "Search Failed": "Pencarian Gagal",
+  "Something Went Wrong": "Terjadi Kesalahan",
+  "Unfollow Contact": "Berhenti Ikuti",
+  "User Not Found": "Pengguna Tidak Ditemukan",
+  "I Understand": "Saya Mengerti",
+  "Yes, Find New Partner": "Ya, Cari Teman Baru",
+  "End Chat": "Akhiri Obrolan",
+  "Privacy Policy": "Kebijakan Privasi",
+  "Terms of Use": "Ketentuan Penggunaan",
+  "About STRANGER": "Tentang STRANGER",
+  "Help Center": "Pusat Bantuan"
+};
+
+function translateSystemMsgId(text) {
+  if (typeof text !== "string" || !text) return text;
+  if (getAppLang() !== "id") return text;
+  let out = text;
+  out = out.replace(/^(.+?) promoted (.+?) to Moderator$/i, "$1 mengangkat $2 menjadi Moderator");
+  out = out.replace(/^(.+?) changed (.+?) to Member$/i, "$1 mengubah $2 menjadi Anggota");
+  out = out.replace(/^(.+?) set slow mode to Off$/i, "$1 mengatur mode lambat ke Mati");
+  out = out.replace(/^(.+?) set slow mode to (.+)$/i, "$1 mengatur mode lambat ke $2");
+  out = out.replace(/^(.+?) muted the group$/i, "$1 membisukan grup");
+  out = out.replace(/^(.+?) unmuted the group$/i, "$1 mengaktifkan suara grup");
+  out = out.replace(/^(.+?) joined the group$/i, "$1 bergabung ke grup");
+  out = out.replace(/^(.+?) left the group$/i, "$1 keluar dari grup");
+  out = out.replace(/^(.+?) removed (.+)$/i, "$1 mengeluarkan $2");
+  out = out.replace(/^(.+?) kicked (.+)$/i, "$1 mengeluarkan $2");
+  out = out.replace(/^(.+?) created the group$/i, "$1 membuat grup");
+  out = out.replace(/^(.+?) updated group info$/i, "$1 memperbarui info grup");
+  out = out.replace(/^(.+?) set max members to (.+)$/i, "$1 mengatur maksimal anggota ke $2");
+  return out;
+}
+
+function translateModalTextId(text) {
+  if (typeof text !== "string" || !text) return text;
+  if (getAppLang() !== "id") return text;
+  const trimmed = text.trim();
+  if (MODAL_ID_EXACT[trimmed]) return MODAL_ID_EXACT[trimmed];
+
+  let out = text;
+  // Common dynamic sentence patterns inside popups
+  out = out.replace(/Unfollow\s+([^?]+)\?\s*This chat will be removed from your list\./gi, "Berhenti ikuti $1? Obrolan ini akan dihapus dari daftarmu.");
+  out = out.replace(/Leave\s+"([^"]+)"\?/gi, 'Keluar dari "$1"?');
+  out = out.replace(/Remove\s+"([^"]+)"\s+from your Chats list\?/gi, 'Hapus "$1" dari daftar Obrolanmu?');
+  out = out.replace(/Submit report for\s+"([^"]+)"\?/gi, 'Kirim laporan untuk "$1"?');
+  out = out.replace(/Block\s+([^?]+)\?/gi, "Blokir $1?");
+  out = out.replace(/Unblock\s+([^?]+)\?/gi, "Buka blokir $1?");
+  out = out.replace(/Clear all chat messages with\s+([^?]+)\?/gi, "Hapus semua pesan obrolan dengan $1?");
+  out = out.replace(/Select the reason that best describes the issue\./gi, "Pilih alasan yang paling sesuai dengan masalah ini.");
+  out = out.replace(/Report submitted\. Thank you for helping keep STRANGER safe\./gi, "Laporan terkirim. Terima kasih telah membantu menjaga STRANGER tetap aman.");
+  out = out.replace(/You already have a group\. Each account can only create 1 group, though you can join other groups as a member\./gi, "Kamu sudah punya grup. Setiap akun hanya bisa membuat 1 grup, namun kamu tetap bisa bergabung ke grup lain sebagai anggota.");
+  out = out.replace(/End this conversation\?/gi, "Akhiri obrolan ini?");
+  out = out.replace(/Delete this message for everyone\?/gi, "Hapus pesan ini untuk semua orang?");
+  out = out.replace(/Delete this message\?/gi, "Hapus pesan ini?");
+  out = out.replace(/Log out from this device\?/gi, "Keluar dari akun di perangkat ini?");
+  out = out.replace(/Are you sure\?/gi, "Apakah kamu yakin?");
+  out = out.replace(/Are you sure you want to end this conversation\?/gi, "Apakah kamu yakin ingin mengakhiri obrolan ini?");
+  out = out.replace(/End this conversation and find someone new\?/gi, "Akhiri obrolan ini dan cari teman baru?");
+  out = out.replace(/Your account has been permanently suspended due to reaching 5 community reports\./gi, "Akunmu telah dinonaktifkan secara permanen karena mencapai 5 laporan komunitas.");
+  out = out.replace(/Your account has received (\d+) reports\. Reaching 5 reports will result in an automatic permanent ban\./gi, "Akunmu telah menerima $1 laporan. Mencapai 5 laporan akan mengakibatkan pemblokiran permanen otomatis.");
+  out = out.replace(/You need at least 1 mutual friend before creating a group chat\./gi, "Kamu butuh minimal 1 teman saling ikuti sebelum membuat obrolan grup.");
+  out = out.replace(/Unable to cancel search\./gi, "Tidak dapat membatalkan pencarian.");
+  out = out.replace(/You're still in an active random chat\. Return to your ongoing conversation to continue or end it first\./gi, "Kamu masih berada di obrolan acak yang aktif. Kembali ke obrolanmu untuk melanjutkan atau mengakhirinya terlebih dahulu.");
+  out = out.replace(/Please try again\./gi, "Silakan coba lagi.");
+  out = out.replace(/Your partner ended the conversation\./gi, "Teman bicaramu mengakhiri obrolan.");
+  out = out.replace(/Failed to unfollow\./gi, "Gagal berhenti mengikuti.");
+  out = out.replace(/Failed to leave group\./gi, "Gagal keluar dari grup.");
+  out = out.replace(/Thank you for helping keep STRANGER safe\./gi, "Terima kasih telah membantu menjaga STRANGER tetap aman.");
+  out = out.replace(/Failed to find a partner\./gi, "Gagal menemukan teman bicara.");
+  out = out.replace(/Delete this message for everyone\? This cannot be undone\./gi, "Hapus pesan ini untuk semua orang? Tindakan ini tidak dapat dibatalkan.");
+  out = out.replace(/Delete this message from your view only\?/gi, "Hapus pesan ini hanya dari tampilanmu?");
+  out = out.replace(/Clear all messages in <strong>([^<]+)<\/strong> from your view\?/gi, "Hapus semua pesan di <strong>$1</strong> dari tampilanmu?");
+  out = out.replace(/Clear all messages in your chat with ([^?]+)\?/gi, "Hapus semua pesan dalam obrolanmu dengan $1?");
+  out = out.replace(/Unfollow <strong>([^<]+)<\/strong>\? You won't be mutual friends until you follow again\./gi, "Berhenti ikuti <strong>$1</strong>? Kalian tidak akan menjadi teman saling ikuti sampai mengikuti lagi.");
+  out = out.replace(/Block ([^?]+)\? You will unfollow them and exit this chat\./gi, "Blokir $1? Kamu akan berhenti mengikutinya dan keluar dari obrolan ini.");
+  out = out.replace(/Unfollow ([^?]+)\? You will no longer be mutual friends\./gi, "Berhenti ikuti $1? Kalian tidak lagi menjadi teman saling ikuti.");
+  out = out.replace(/That is your own STRANGER ID\./gi, "Itu adalah STRANGER ID milikmu sendiri.");
+  out = out.replace(/No user found with ID <code>([^<]+)<\/code>\./gi, "Pengguna dengan ID <code>$1</code> tidak ditemukan.");
+  out = out.replace(/\bthis group\b/gi, "grup ini");
+  out = out.replace(/\bthis friend\b/gi, "teman ini");
+  out = out.replace(/\bthis user\b/gi, "pengguna ini");
+  // Exact report reason labels rendered inside report-reason-label spans
+  out = out.replace(/>Harassment</g, ">Pelecehan<");
+  out = out.replace(/>Scam \/ Fraud</g, ">Penipuan<");
+  out = out.replace(/>Threats</g, ">Ancaman<");
+  out = out.replace(/>Inappropriate messages</g, ">Pesan tidak pantas<");
+  out = out.replace(/>Other</g, ">Lainnya<");
+  return out;
+}
 
 function showModal(title, content, actions = []) {
   if (modalResolver) {
@@ -5542,8 +6009,8 @@ function showModal(title, content, actions = []) {
   }
 
   const cleanTitle = String(title || "").trim();
-  $("modalTitle").textContent = title;
-  $("modalBody").innerHTML = content;
+  $("modalTitle").textContent = translateModalTextId(title);
+  $("modalBody").innerHTML = translateModalTextId(content);
   $("modalActions").innerHTML = "";
   const modalEl = $("appModal");
   if (modalEl) {
@@ -5557,7 +6024,7 @@ function showModal(title, content, actions = []) {
     button.className =
       "modal-action-btn " + (action.className || "");
 
-    button.textContent = action.label;
+    button.textContent = translateModalTextId(action.label);
 
     button.addEventListener("click", () => {
       closeModal(action.value);
@@ -5574,7 +6041,13 @@ function showModal(title, content, actions = []) {
 }
 
 function showLegalPage(page) {
-  const titles = {
+  const isId = getAppLang() === "id";
+  const titles = isId ? {
+    privacy: "Kebijakan Privasi",
+    rules: "Ketentuan Penggunaan",
+    about: "Tentang STRANGER",
+    help: "Pusat Bantuan"
+  } : {
     privacy: "Privacy Policy",
     rules: "Terms of Use",
     about: "About STRANGER",
@@ -5584,28 +6057,40 @@ function showLegalPage(page) {
   if (page === "help") {
     showModal(
       titles.help,
-      `
-        <p class="legal-meta">FAQ &amp; SUPPORT · STRANGER</p>
-        <h3>How do Random IDs work?</h3>
-        <p>Your account is tied to a unique ID (str-xxxxxx) and password—no email or phone number needed. Save your ID to sign in from any device.</p>
-        <h3>1-on-1 vs Global Chat</h3>
-        <p>STRANGER CHAT pairs you randomly with one person. STRANGER CHAT GLOBAL is a 24/7 room where anyone can join, chat, react, and leave anytime.</p>
-        <h3>Blocking &amp; Reporting</h3>
-        <p>You can report abusive users in 1-on-1 chat or manage blocked users anytime in Settings → Blocked Users.</p>
-        <h3>Keyboard</h3>
-        <p>Switch between Default Keyboard and STRANGER Keyboard anytime in Settings.</p>
-        <p class="legal-brand">STRANGER</p>
+      isId ? `
+        <p class="legal-meta">BANTUAN &amp; PANDUAN · STRANGER</p>
+        <h3>Menemukan Teman &amp; Ruang</h3>
+        <p>Gabung ke Ruang Global 24/7 untuk kenalan dan ngobrol santai, atau coba Obrolan Acak 1-lawan-1. Ikuti orang yang cocok—begitu saling mengikuti, Obrolan Teman terbuka dengan foto, video, pesan suara, dan Story 24 jam.</p>
+        <h3>Grup &amp; Komunitas</h3>
+        <p>Buat obrolan grup untuk lingkaran atau minat yang sama. Admin grup dapat mengundang teman, mengedit info grup, menunjuk Moderator, dan meninjau permintaan anggota agar komunitas tetap nyaman dan rapi.</p>
+        <h3>Masuk Cepat dengan STRANGER ID</h3>
+        <p>Akunmu menggunakan STRANGER ID unik (str-xxxxxx) dan kata sandi sehingga bisa masuk dengan mudah tanpa email atau nomor telepon. Simpan ID-mu untuk masuk dari perangkat mana saja.</p>
+        <h3>Keamanan, Media &amp; Blokir</h3>
+        <p>Foto, video, pesan suara, dan Story otomatis kedaluwarsa setelah 24 jam. Nomor telepon, email, dan tautan eksternal diblokir di semua ruang. Kamu dapat melaporkan atau memblokir siapa saja kapan saja dari menu obrolan atau Pengaturan → Pengguna Diblokir.</p>
+        <p class="legal-brand">TEMUKAN TEMAN · BANGUN KOMUNITAS</p>
+      ` : `
+        <p class="legal-meta">HELP &amp; GUIDE · STRANGER</p>
+        <h3>Finding Friends &amp; Spaces</h3>
+        <p>Join the 24/7 Global Room to meet people and hang out, or try 1-on-1 Random Chat as a quick ice-breaker. Follow people you click with—once you follow each other mutually, Friend Chat unlocks with photos, videos, voice notes, and 24-hour Stories.</p>
+        <h3>Groups &amp; Communities</h3>
+        <p>Create group chats for your circle or shared interests. Group Admins can invite friends, edit group info, assign Moderators, and review member requests to keep every community friendly and organized.</p>
+        <h3>Quick Sign-In with STRANGER ID</h3>
+        <p>Your account uses a unique STRANGER ID (str-xxxxxx) and password so you can join easily without needing an email or phone number. Save your ID to sign in from any device.</p>
+        <h3>Safety, Media &amp; Blocking</h3>
+        <p>Shared photos, videos, voice notes, and Stories automatically expire after 24 hours. Phone numbers, emails, and external links are blocked across rooms. You can report or block anyone anytime from the chat menu or Settings → Blocked Users.</p>
+        <p class="legal-brand">FIND FRIENDS · BUILD COMMUNITIES</p>
       `,
       [{ label: "Close", value: true, className: "primary" }]
     );
     return;
   }
 
-  if (!legalPages[page]) return;
+  const pageBody = (isId && typeof legalPagesId !== "undefined" && legalPagesId[page]) ? legalPagesId[page] : legalPages[page];
+  if (!pageBody) return;
 
   showModal(
     titles[page],
-    legalPages[page],
+    pageBody,
     [
       {
         label: "Close",
@@ -5666,44 +6151,58 @@ const GLOBAL_TOPIC_RULES = [
   {
     title: "Gaming",
     desc: "Players are talking about games and matches.",
+    titleId: "Game & Mabar",
+    descId: "Lagi rame bahas game dan pertandingan.",
     words: ["game", "gaming", "mabar", "ml", "mlbb", "ff", "pubg", "valo", "valorant", "genshin", "roblox", "minecraft", "rank", "push", "win", "lose", "hero", "skin", "steam", "ps5", "pc", "esport", "gamer", "play", "main"]
   },
   {
     title: "Music & Movies",
     desc: "Sounds like entertainment, music, or shows.",
+    titleId: "Musik & Film",
+    descId: "Lagi bahas hiburan, musik, atau tontonan.",
     words: ["music", "musik", "lagu", "song", "playlist", "spotify", "nonton", "film", "movie", "series", "anime", "netflix", "drakor", "konser", "manga", "webtoon", "video", "youtube", "tiktok"]
   },
   {
     title: "Tech & Coding",
     desc: "People are discussing apps, gadgets, or code.",
+    titleId: "Teknologi & Coding",
+    descId: "Lagi diskusi seputar aplikasi, gadget, atau kode.",
     words: ["code", "coding", "ngoding", "koding", "programmer", "dev", "developer", "html", "css", "js", "javascript", "python", "bug", "error", "app", "aplikasi", "web", "website", "server", "database", "supabase", "vercel", "deploy", "update", "ai", "android", "iphone", "laptop", "tech", "fitur", "gadget", "wifi", "software"]
   },
   {
     title: "Food & Drinks",
     desc: "Cravings, meals, and drinks are trending.",
+    titleId: "Makanan & Minuman",
+    descId: "Lagi rame bahas kuliner, makanan, atau minuman.",
     words: ["food", "makan", "lapar", "hungry", "kopi", "coffee", "minum", "drink", "bakso", "mie", "nasi", "ayam", "jajan", "resep", "masak", "kuliner", "enak", "pedas", "snack", "teh", "tea"]
   },
   {
     title: "School & Work",
     desc: "Talking about study, campus, or daily work.",
+    titleId: "Sekolah & Kerja",
+    descId: "Ngobrolin belajar, kampus, atau kerjaan sehari-hari.",
     words: ["school", "sekolah", "kuliah", "campus", "kampus", "tugas", "ujian", "exam", "kerja", "work", "kantor", "office", "gaji", "bos", "dosen", "skripsi", "belajar", "study", "kelas", "deadline", "magang", "uang", "duit", "cuan", "modal", "usaha", "bisnis", "nabung", "job"]
   },
   {
     title: "Sports & Fitness",
     desc: "Sports, matches, and workouts came up.",
+    titleId: "Olahraga & Kebugaran",
+    descId: "Lagi bahas olahraga, pertandingan, atau latihan.",
     words: ["sport", "olahraga", "bola", "football", "soccer", "basket", "gym", "lari", "run", "running", "match", "gol", "goal", "badminton", "futsal", "workout", "fitness"]
   },
   {
     title: "Chill & Daily Life",
     desc: "Casual hangouts and everyday life chat.",
+    titleId: "Santai & Keseharian",
+    descId: "Obrolan santai dan cerita keseharian.",
     words: ["gabut", "bosan", "bored", "tidur", "sleep", "ngantuk", "capek", "tired", "curhat", "kangen", "galau", "libur", "holiday", "weekend", "jalan", "hangout", "santuy", "santai", "chill"]
   }
 ];
 
 function detectGlobalRoomTopic(rows) {
   const fallback = {
-    title: "Random talk",
-    desc: "Mixed or casual topics in the room right now."
+    title: t("global_topic_default"),
+    desc: t("global_topic_desc_default")
   };
   if (!Array.isArray(rows) || rows.length < 3) return fallback;
 
@@ -5757,7 +6256,12 @@ function detectGlobalRoomTopic(rows) {
   }
 
   const matchedRule = GLOBAL_TOPIC_RULES.find((r) => r.title === topTitle);
-  return matchedRule ? { title: matchedRule.title, desc: matchedRule.desc } : fallback;
+  if (!matchedRule) return fallback;
+  const isId = getAppLang() === "id";
+  return {
+    title: isId && matchedRule.titleId ? matchedRule.titleId : matchedRule.title,
+    desc: isId && matchedRule.descId ? matchedRule.descId : matchedRule.desc
+  };
 }
 
 function formatGlobalPreviewSnippet(row) {
@@ -5815,7 +6319,7 @@ function renderGlobalDiscoverSnapshot(rows) {
 
   latest.forEach((r, i) => {
     const sid = String(r?.sender_id || "").trim();
-    const rawAv = r?.sender_avatar || globalProfileCache?.get(sid)?.avatar_url || null;
+    const rawAv = globalProfileCache?.get(sid)?.avatar_url || r?.sender_avatar || null;
     const visibleAv = getVisibleUserAvatarUrl(sid, rawAv);
     renderAvatarElement($(`globalActImg_${i}`), $(`globalActFb_${i}`), visibleAv);
   });
@@ -5866,14 +6370,22 @@ function switchHubTab(tabName, { skipPush = false } = {}) {
   const nextTab = ["chats", "discover", "profile"].includes(tabName) ? tabName : "chats";
   activeHubTab = nextTab;
 
-  const panels = {
-    chats: $("hubTabChats"),
-    discover: $("hubTabDiscover"),
-    profile: $("hubTabProfile")
-  };
-  Object.entries(panels).forEach(([key, el]) => {
-    if (el) el.hidden = key !== nextTab;
-  });
+  const tabOrder = ["chats", "discover", "profile"];
+  const tabIdx = Math.max(0, tabOrder.indexOf(nextTab));
+  const track = $("hubPagerTrack");
+  if (track) {
+    track.classList.remove("is-dragging");
+    track.style.transform = `translate3d(-${(tabIdx * 100) / 3}%, 0, 0)`;
+  } else {
+    const panels = {
+      chats: $("hubTabChats"),
+      discover: $("hubTabDiscover"),
+      profile: $("hubTabProfile")
+    };
+    Object.entries(panels).forEach(([key, el]) => {
+      if (el) el.hidden = key !== nextTab;
+    });
+  }
 
   document.querySelectorAll("[data-hub-tab]").forEach((btn) => {
     btn.classList.toggle("is-active", btn.getAttribute("data-hub-tab") === nextTab);
@@ -5887,11 +6399,11 @@ function switchHubTab(tabName, { skipPush = false } = {}) {
   const topbarTitle = $("hubTopbarTitle");
   if (topbarTitle) {
     if (nextTab === "chats") {
-      topbarTitle.textContent = activeFriendsScreenTab === "requests" ? "Followers" : "Chats";
+      topbarTitle.textContent = activeFriendsScreenTab === "requests" ? t("prof_followers") : t("nav_chats");
     } else if (nextTab === "discover") {
-      topbarTitle.textContent = "Global";
+      topbarTitle.textContent = t("nav_global");
     } else {
-      topbarTitle.textContent = "Profile";
+      topbarTitle.textContent = t("nav_profile");
     }
   }
 
@@ -5944,7 +6456,6 @@ const strangerNavStack = [];
 function pushBackSentinel(tag = "nav") {
   if (isHandlingPopstate) return;
   try {
-    pendingHistoryBackSkips = 0;
     const sameTop =
       strangerNavStack[strangerNavStack.length - 1] === tag &&
       history.state?.strangerGuard === true &&
@@ -5975,6 +6486,7 @@ function syncPopBackSentinel(tag) {
 }
 
 function showScreen(name) {
+  closeRowActionMenu();
   let target = name;
   if (target === "friendsScreen") {
     target = "hubScreen";
@@ -6461,6 +6973,7 @@ function openVideoViewer(videoUrl, startTime = 0) {
   video.className = "photo-fullscreen-image video-fullscreen-player";
   video.src = videoUrl;
   video.controls = true;
+  lockVideoNoDownload(video);
   video.playsInline = true;
   video.setAttribute("playsinline", "");
   video.setAttribute("webkit-playsinline", "");
@@ -6586,7 +7099,7 @@ async function processVideo(file) {
 
   const duration = await getVideoDuration(file);
   if (duration > MAX_VIDEO_SECONDS) {
-    throw new Error("Video duration must be 60 seconds or less.");
+    throw new Error("Video duration must be 30 seconds or less.");
   }
 
   return {
@@ -6852,11 +7365,27 @@ function isReactionLocked(messageId) {
 }
 
 let groupForceScrollBottom = false;
+let activeScrollSettleSeq = 0;
+let scrollCancelBoundEl = null;
+
+function cancelPendingAutoScroll() {
+  activeScrollSettleSeq += 1;
+}
+
+function bindAutoScrollCancelOnce(messagesEl) {
+  if (!messagesEl || scrollCancelBoundEl === messagesEl) return;
+  scrollCancelBoundEl = messagesEl;
+  messagesEl.addEventListener("touchstart", cancelPendingAutoScroll, { passive: true });
+  messagesEl.addEventListener("pointerdown", cancelPendingAutoScroll, { passive: true });
+  messagesEl.addEventListener("wheel", cancelPendingAutoScroll, { passive: true });
+}
 
 function scrollMessagesToBottomSettled(messagesEl) {
   if (!messagesEl) return;
+  bindAutoScrollCancelOnce(messagesEl);
+  const mySeq = ++activeScrollSettleSeq;
   const snap = () => {
-    if (!messagesEl) return;
+    if (!messagesEl || mySeq !== activeScrollSettleSeq) return;
     const targetTop = messagesEl.scrollHeight + 9999;
     try {
       messagesEl.scrollTo({ top: targetTop, behavior: "instant" });
@@ -6878,8 +7407,10 @@ function scrollMessagesToBottomSettled(messagesEl) {
 
 function scrollChatOnOpenSettled(messagesEl) {
   if (!messagesEl) return;
+  bindAutoScrollCancelOnce(messagesEl);
+  const mySeq = ++activeScrollSettleSeq;
   const snap = () => {
-    if (!messagesEl) return;
+    if (!messagesEl || mySeq !== activeScrollSettleSeq) return;
     const divider = activeChatMode !== "global" ? $("unreadDivider") : null;
     if (divider && messagesEl.contains(divider)) {
       const targetTop = Math.max(0, divider.offsetTop - 16);
@@ -7030,12 +7561,22 @@ function syncGroupMembershipBar(myStatus = "active") {
     activeGroupChat.myRole === "admin" ||
     activeGroupChat.myRole === "moderator"
   );
+  const isUnderReviewForMe = activeChatMode === "group" && !isKickedOrReq && Boolean(activeGroupChat?.isUnderKickReview) && !isStaff;
   const isMutedForMe = activeChatMode === "group" && !isKickedOrReq && Boolean(activeGroupChat?.isMuted) && !isStaff;
-  const isBlocked = isKickedOrReq || isMutedForMe;
+  const isBlocked = isKickedOrReq || isUnderReviewForMe || isMutedForMe;
 
   if (inputBox) inputBox.hidden = isBlocked;
   if (kickedBar) kickedBar.hidden = !isBlocked;
   if (!isBlocked) return;
+
+  if (isUnderReviewForMe) {
+    if (kickedText) kickedText.textContent = "Under admin review · Temporarily muted";
+    if (waitingAnim) waitingAnim.hidden = false;
+    if (rejoinBtn) rejoinBtn.hidden = true;
+    if (cancelRejoinBtn) cancelRejoinBtn.hidden = true;
+    if (deleteBtn) deleteBtn.hidden = true;
+    return;
+  }
 
   if (isMutedForMe) {
     if (kickedText) kickedText.textContent = "Group muted · Only Admin & Moderators can send messages";
@@ -7280,7 +7821,7 @@ async function loadGroupMessages() {
       activeGroupChat.members = res.members;
       activeGroupChat.memberCount = res.members.length;
       if (stillSameRoom && $("chatStatus")) {
-        $("chatStatus").textContent = targetRoom === "staff" ? "Admin & Moderators only" : `${res.members.length} members`;
+        $("chatStatus").textContent = targetRoom === "staff" ? (getAppLang() === "id" ? "Khusus Admin & Moderator" : "Admin & Moderators only") : `${res.members.length} ${t("grp_members_lower")}`;
       }
       syncGroupRoomTabs();
       if (targetRoom === "main" && isCurrentUserGroupStaff(activeGroupChat)) {
@@ -7289,6 +7830,9 @@ async function loadGroupMessages() {
     }
     if (activeGroupChat && typeof res?.isMuted === "boolean") {
       activeGroupChat.isMuted = res.isMuted;
+    }
+    if (activeGroupChat && typeof res?.isUnderKickReview === "boolean") {
+      activeGroupChat.isUnderKickReview = res.isUnderKickReview;
     }
     if (res?.myStatus && activeGroupChat) {
       if (res.myStatus === "active" || Date.now() >= rejoinStatusLockUntil) {
@@ -7403,11 +7947,11 @@ async function openGroupChat(groupObj, options = {}) {
 
   const memberCount = Number(groupObj.memberCount) || (Array.isArray(groupObj.members) ? groupObj.members.length : 1);
   const hdrTitle = groupObj.name || "Group";
-  const hdrSub = staffOnly ? "Admin & Moderators only" : `${memberCount} members`;
+  const hdrSub = staffOnly ? (getAppLang() === "id" ? "Khusus Admin & Moderator" : "Admin & Moderators only") : `${memberCount} ${t("grp_members_lower")}`;
   configureChatHeaderUI("group", hdrTitle, groupObj.avatar_url || null, hdrSub);
   if ($("chatStatus")) $("chatStatus").textContent = hdrSub;
   if ($("chatIntroText")) {
-    $("chatIntroText").textContent = staffOnly ? "STAFF ROOM · ADMIN & MODERATORS ONLY" : "GROUP CHAT · MEMBERS ONLY";
+    $("chatIntroText").textContent = staffOnly ? (getAppLang() === "id" ? "RUANG STAF · KHUSUS ADMIN & MODERATOR" : "STAFF ROOM · ADMIN & MODERATORS ONLY") : (getAppLang() === "id" ? "CHAT GRUP · KHUSUS ANGGOTA" : "GROUP CHAT · MEMBERS ONLY");
   }
   syncGroupRoomTabs();
 
@@ -7431,6 +7975,7 @@ async function openGroupChat(groupObj, options = {}) {
   syncGroupMembershipBar(groupObj.myStatus || "active");
   if (!isSameGroupSwitch) {
     showScreen("chatScreen");
+  syncRandomHeaderAvatar();
   }
 
   const cachedRows = groupChatMemoryCache.get(getGroupRoomCacheKey(groupObj.id, nextRoom));
@@ -7592,10 +8137,7 @@ async function sendGroupMessage() {
 
 async function sendGroupVoiceNote(blob, durationSeconds) {
   if (!blob || sendingVoice || activeChatMode !== "group" || !activeGroupChat?.id) return;
-  if (blob.size > 1.5 * 1024 * 1024) {
-    setChatNotice("Group Chat voice note limit is 1.5 MB.", 4000);
-    return;
-  }
+
   sendingVoice = true;
   setChatNotice("Sending voice note...");
   const groupId = activeGroupChat.id;
@@ -7811,8 +8353,8 @@ async function openCreateGroupModal() {
   );
   if (alreadyOwnsGroup) {
     await showModal(
-      "Create Group",
-      "<p>You already have a group. Each account can only create 1 group, though you can join other groups as a member.</p>",
+      t("grp_create_title"),
+      `<p>${t("grp_limit_msg")}</p>`,
       [{ label: "OK", value: true, className: "primary" }]
     );
     return;
@@ -7820,7 +8362,7 @@ async function openCreateGroupModal() {
   const friends = friendsOverviewCache?.friends || [];
   if (friends.length === 0) {
     await showModal(
-      "Create Group",
+      t("grp_create_title"),
       "<p>You need at least 1 mutual friend before creating a group chat.</p>",
       [{ label: "Close", value: true, className: "primary" }]
     );
@@ -7828,7 +8370,7 @@ async function openCreateGroupModal() {
   }
 
   if (modalResolver) closeModal(null);
-  $("modalTitle").textContent = "New Group Chat";
+  $("modalTitle").textContent = t("contacts_new_group");
   $("modalBody").innerHTML = `
     <div class="group-create-form">
       <div>
@@ -7925,7 +8467,7 @@ function openEditGroupModal(grp, members) {
   const initialName = grp.name || "";
   const initialDesc = grp.description || "";
 
-  $("modalTitle").textContent = "Edit Group";
+  $("modalTitle").textContent = getAppLang() === "id" ? "Edit Grup" : "Edit Group";
   $("modalBody").innerHTML = `
     <div class="edit-profile-modal-body">
       <div class="edit-avatar-hero">
@@ -7938,25 +8480,25 @@ function openEditGroupModal(grp, members) {
           <div id="editGroupAvatarMenu" class="edit-avatar-popover" role="menu" hidden>
             <button id="editGroupAvatarOptView" class="edit-avatar-opt" type="button" role="menuitem" ${draftAvatar ? '' : 'hidden'}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              <span>View photo</span>
+              <span>${getAppLang() === "id" ? "Lihat foto" : "View photo"}</span>
             </button>
             <button id="editGroupAvatarOptChange" class="edit-avatar-opt" type="button" role="menuitem">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-              <span>Change photo</span>
+              <span>${getAppLang() === "id" ? "Ubah foto" : "Change photo"}</span>
             </button>
             <button id="editGroupAvatarOptRemove" class="edit-avatar-opt is-danger" type="button" role="menuitem" ${draftAvatar ? '' : 'hidden'}>
               ${APP_SVG_ICONS.trash}
-              <span>Remove photo</span>
+              <span>${getAppLang() === "id" ? "Hapus foto" : "Remove photo"}</span>
             </button>
           </div>
         </div>
-        <p class="edit-avatar-hint">Tap photo for options</p>
+        <p class="edit-avatar-hint">${getAppLang() === "id" ? "Ketuk foto untuk opsi" : "Tap photo for options"}</p>
       </div>
 
       <div class="sheet-input-group">
         <div class="sheet-input-cell">
           <div class="field-label-row">
-            <label class="auth-label" for="editGroupNameInput">Group Name</label>
+            <label class="auth-label" for="editGroupNameInput">${getAppLang() === "id" ? "Nama Grup" : "Group Name"}</label>
             <span id="editGroupNameCounter" class="field-char-counter">${initialName.length}/40</span>
           </div>
           <input
@@ -7965,13 +8507,13 @@ function openEditGroupModal(grp, members) {
             type="text"
             maxlength="40"
             value="${escapeHtmlAttr(initialName)}"
-            placeholder="e.g. Weekend Squad"
+            placeholder="${getAppLang() === "id" ? "mis. Tim Akhir Pekan" : "e.g. Weekend Squad"}"
           >
         </div>
 
         <div class="sheet-input-cell">
           <div class="field-label-row">
-            <label class="auth-label" for="editGroupDescInput">Group Description</label>
+            <label class="auth-label" for="editGroupDescInput">${getAppLang() === "id" ? "Deskripsi Grup" : "Group Description"}</label>
             <span id="editGroupDescCounter" class="field-char-counter">${initialDesc.length}/180</span>
           </div>
           <textarea
@@ -7979,7 +8521,7 @@ function openEditGroupModal(grp, members) {
             class="auth-textarea"
             rows="3"
             maxlength="180"
-            placeholder="Add a group description..."
+            placeholder="${getAppLang() === "id" ? "Tambahkan deskripsi grup..." : "Add a group description..."}"
           >${escapeHtmlText(initialDesc)}</textarea>
         </div>
       </div>
@@ -7995,13 +8537,13 @@ function openEditGroupModal(grp, members) {
   backBtn.type = "button";
   backBtn.id = "groupModalBackBtn";
   backBtn.className = "modal-action-btn";
-  backBtn.textContent = "Back";
-  backBtn.addEventListener("click", () => openGroupInfoModal());
+  backBtn.textContent = getAppLang() === "id" ? "Kembali" : "Back";
+  backBtn.addEventListener("click", () => openGroupInfoModal({ silent: true }));
 
   const saveBtn = document.createElement("button");
   saveBtn.type = "button";
   saveBtn.className = "modal-action-btn primary";
-  saveBtn.textContent = "Save Changes";
+  saveBtn.textContent = getAppLang() === "id" ? "Simpan Perubahan" : "Save Changes";
   $("modalActions").append(backBtn, saveBtn);
 
   const fileInput = $("editGroupPhotoInput");
@@ -8094,10 +8636,10 @@ function openEditGroupModal(grp, members) {
       activeGroupChat.name = nextName;
       activeGroupChat.description = nextDesc;
       activeGroupChat.avatar_url = draftAvatar;
-      configureChatHeaderUI("group", nextName, draftAvatar, `${members.length} members`);
-      if ($("chatStatus")) $("chatStatus").textContent = `${members.length} members`;
+      configureChatHeaderUI("group", nextName, draftAvatar, `${members.length} ${t("grp_members_lower")}`);
+      if ($("chatStatus")) $("chatStatus").textContent = `${members.length} ${t("grp_members_lower")}`;
       refreshFriendsOverview();
-      openGroupInfoModal();
+      openGroupInfoModal({ silent: true });
     } catch (err) {
       if (errEl) errEl.textContent = err.message || "Failed to update group.";
       saveBtn.disabled = false;
@@ -8139,7 +8681,7 @@ function openAddGroupMembersModal(grp, addableFriends) {
   backBtn.id = "groupModalBackBtn";
   backBtn.className = "modal-action-btn";
   backBtn.textContent = "Back";
-  backBtn.addEventListener("click", () => openGroupInfoModal());
+  backBtn.addEventListener("click", () => openGroupInfoModal({ silent: true }));
 
   const addBtn = document.createElement("button");
   addBtn.type = "button";
@@ -8183,7 +8725,7 @@ function openAddGroupMembersModal(grp, addableFriends) {
       if (activeChatMode === "group" && activeGroupChat?.id === grp.id) {
         loadGroupMessages();
       }
-      openGroupInfoModal();
+      openGroupInfoModal({ silent: true });
     } catch (err) {
       if (statusEl) statusEl.textContent = err.message || "Failed to add members.";
       addBtn.disabled = false;
@@ -8192,23 +8734,141 @@ function openAddGroupMembersModal(grp, addableFriends) {
   $("modalActions").append(backBtn, addBtn);
 }
 
-async function openGroupInfoModal() {
+window._groupInfoLivePollTimer = null;
+window._groupInfoLastSig = "";
+window._groupInfoBusy = false;
+
+function stopGroupInfoLivePoll() {
+  if (window._groupInfoLivePollTimer) {
+    clearInterval(window._groupInfoLivePollTimer);
+    window._groupInfoLivePollTimer = null;
+  }
+}
+
+function setGroupInfoBusy(active, label = "Updating...") {
+  window._groupInfoBusy = Boolean(active);
+  const body = $("modalBody");
+  if (!body) return;
+  const existing = body.querySelector(".group-info-busy-overlay");
+  if (!active) {
+    if (existing) existing.remove();
+    return;
+  }
+  if (existing) {
+    const txt = existing.querySelector(".group-info-busy-label");
+    if (txt) txt.textContent = label;
+    return;
+  }
+  const pill = document.createElement("div");
+  pill.className = "group-info-busy-overlay";
+  pill.innerHTML = `<span class="group-info-spinner" aria-hidden="true"></span><span class="group-info-busy-label">${escapeHtmlText(label)}</span>`;
+  body.prepend(pill);
+}
+
+function showGroupActionConfirm(title, bodyHtml, confirmLabel = "Confirm", confirmClass = "primary") {
+  return new Promise((resolve) => {
+    document.querySelector(".gi-confirm-backdrop")?.remove();
+    const backdrop = document.createElement("div");
+    backdrop.className = "gi-confirm-backdrop";
+    backdrop.innerHTML = `
+      <div class="gi-confirm-card" role="dialog" aria-modal="true">
+        <h3 class="gi-confirm-title">${escapeHtmlText(title)}</h3>
+        <div class="gi-confirm-desc">${bodyHtml}</div>
+        <div class="gi-confirm-actions">
+          <button type="button" class="modal-action-btn" data-gi-cancel>Cancel</button>
+          <button type="button" class="modal-action-btn ${escapeHtmlAttr(confirmClass)}" data-gi-ok>${escapeHtmlText(confirmLabel)}</button>
+        </div>
+      </div>
+    `;
+    let closed = false;
+    const finish = (val, fromPopstate = false) => {
+      if (closed) return;
+      closed = true;
+      backdrop.remove();
+      if (!fromPopstate) syncPopBackSentinel("giConfirm");
+      resolve(val);
+    };
+    backdrop._giCancelFromPopstate = () => finish(false, true);
+    backdrop.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) finish(false);
+    });
+    backdrop.querySelector("[data-gi-cancel]")?.addEventListener("click", () => finish(false));
+    backdrop.querySelector("[data-gi-ok]")?.addEventListener("click", () => finish(true));
+    document.body.appendChild(backdrop);
+    pushBackSentinel("giConfirm");
+  });
+}
+
+function startGroupInfoLivePoll(groupId) {
+  stopGroupInfoLivePoll();
+  window._groupInfoLivePollTimer = setInterval(() => {
+    const modal = $("appModal");
+    if (
+      !modal ||
+      modal.hidden ||
+      ($("modalTitle")?.textContent !== "Group Info" && $("modalTitle")?.textContent !== t("grp_info_title")) ||
+      activeChatMode !== "group" ||
+      activeGroupChat?.id !== groupId ||
+      window._groupInfoBusy ||
+      modalResolver ||
+      document.querySelector(".gi-confirm-backdrop")
+    ) {
+      if (!modal || modal.hidden) stopGroupInfoLivePoll();
+      return;
+    }
+    openGroupInfoModal({ silent: true, isPoll: true });
+  }, 4000);
+}
+
+async function openGroupInfoModal(options = {}) {
+  const isSilent = Boolean(options?.silent);
+  const isPoll = Boolean(options?.isPoll);
   if (activeChatMode !== "group" || !activeGroupChat?.id || !currentProfile) return;
   closeChatActionsMenu();
   modalReturnHandler = null;
   const groupId = activeGroupChat.id;
+  const modalBodyEl = $("modalBody");
+  const prevScrollTop = isSilent && modalBodyEl ? modalBodyEl.scrollTop : 0;
 
-  if (modalResolver) closeModal(false);
-  $("modalTitle").textContent = "Group Info";
-  $("modalBody").innerHTML = '<div class="friends-empty-state">Loading group details...</div>';
-  $("modalActions").innerHTML = "";
-  $("appModal").classList.add("is-fullpage");
-  $("appModal").hidden = false;
+  if (!isSilent) {
+    if (modalResolver) closeModal(false);
+    $("modalTitle").textContent = t("grp_info_title");
+    $("modalBody").innerHTML = '<div class="group-info-section"><div class="friends-empty-state">Loading group details...</div></div>';
+    $("modalActions").innerHTML = "";
+    $("appModal").classList.add("is-fullpage");
+    $("appModal").hidden = false;
+    window._groupInfoLastSig = "";
+    pushBackSentinel("appModal");
+  } else {
+    $("modalTitle").textContent = t("grp_info_title");
+    if (!isPoll) $("modalActions").innerHTML = "";
+    $("appModal").classList.add("is-fullpage");
+    $("appModal").hidden = false;
+    if (!isPoll) setGroupInfoBusy(true, "Refreshing...");
+  }
 
   try {
     const res = await callFriendsApi("get_group_details", { groupId });
     if (!res?.success || !res?.group) throw new Error(res?.error || "Failed to load group.");
+    if (activeChatMode !== "group" || activeGroupChat?.id !== groupId || $("appModal")?.hidden || ($("modalTitle")?.textContent !== "Group Info" && $("modalTitle")?.textContent !== t("grp_info_title"))) {
+      return;
+    }
     const grp = res.group;
+    const sig = JSON.stringify({
+      n: grp.name,
+      d: grp.description,
+      a: grp.avatar_url,
+      m: grp.isMuted,
+      s: grp.slowModeSeconds,
+      e: grp.allowModEditInfo,
+      mm: (grp.members || []).map((x) => `${x.id}:${x.role}:${x.display_name}:${x.avatar_url || ""}`),
+      kr: (grp.kickRequests || []).map((x) => `${x.id}:${x.targetId}:${x.status}`),
+      rr: (grp.rejoinRequests || []).map((x) => `${x.profileId}:${x.requestType || ""}`)
+    });
+    if (isPoll && sig === window._groupInfoLastSig) {
+      return;
+    }
+    window._groupInfoLastSig = sig;
     activeGroupChat = { ...activeGroupChat, ...grp };
     const members = Array.isArray(grp.members) ? grp.members : [];
     const isAdmin = grp.createdBy === currentProfile.id;
@@ -8223,7 +8883,7 @@ async function openGroupInfoModal() {
 
     $("modalBody").innerHTML = `
       <div class="group-info-section">
-        <div class="group-profile-card">
+        <div class="group-profile-card group-profile-like-user">
           <div class="group-profile-top">
             <div class="group-info-avatar-circle group-profile-avatar" id="groupInfoAvatarTap" title="View group photo">
               <img id="groupInfoAvatarImg" alt="Group photo" hidden>
@@ -8233,36 +8893,11 @@ async function openGroupInfoModal() {
               <h3 class="group-profile-name">${escapeHtmlText(grp.name || "Group")}</h3>
               <span class="group-profile-badge">GROUP</span>
             </div>
-            ${canEditGroup ? `
-              <button id="openEditGroupBtn" type="button" class="group-profile-edit-btn" aria-label="Edit Group" title="Edit Group">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-              </button>
-            ` : ""}
           </div>
 
-          <div class="group-profile-stats">
-            <div class="group-profile-stat">
-              <strong>${members.length} <span class="group-stat-cap">/ ${Number(grp.maxMembers) || 250}</span></strong>
-              <span>Members</span>
-            </div>
-            <div class="group-profile-stat-div"></div>
-            <div class="group-profile-stat">
-              <strong>${1 + modCount}</strong>
-              <span>Staff</span>
-            </div>
-            <div class="group-profile-stat-div"></div>
-            <div class="group-profile-stat">
-              <strong>${isAdmin ? "Admin" : (isModerator ? "Moderator" : "Member")}</strong>
-              <span>Your Role</span>
-            </div>
-          </div>
+          <p class="group-profile-bio">${escapeHtmlText(grp.description || (isAdmin ? "Add a group description so members know what this chat is about." : "No description yet."))}</p>
 
-          <div class="group-profile-desc-box">
-            <span class="group-profile-desc-label">DESCRIPTION</span>
-            <p class="group-profile-desc-text">${escapeHtmlText(grp.description || (isAdmin ? "Add a group description so members know what this chat is about." : "No group description yet."))}</p>
-          </div>
-
-          <div class="group-rules-chips">
+          <div class="group-rules-chips group-rules-inline">
             <span class="group-rule-chip is-limit">
               <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
               <span>Max ${Number(grp.maxMembers) || 250}</span>
@@ -8278,6 +8913,30 @@ async function openGroupInfoModal() {
               </span>
             ` : ""}
           </div>
+
+          <div class="group-profile-stats">
+            <div class="group-profile-stat">
+              <strong>${members.length} <span class="group-stat-cap">/ ${Number(grp.maxMembers) || 250}</span></strong>
+              <span>${t("grp_members")}</span>
+            </div>
+            <div class="group-profile-stat-div"></div>
+            <div class="group-profile-stat">
+              <strong>${1 + modCount}</strong>
+              <span>${t("grp_staff")}</span>
+            </div>
+            <div class="group-profile-stat-div"></div>
+            <div class="group-profile-stat">
+              <strong>${isAdmin ? "Admin" : (isModerator ? "Moderator" : "Member")}</strong>
+              <span>${t("grp_your_role")}</span>
+            </div>
+          </div>
+
+          ${canEditGroup ? `
+            <button id="openEditGroupBtn" type="button" class="group-profile-edit-full-btn" aria-label="Edit Group">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              <span>${t("grp_edit")}</span>
+            </button>
+          ` : ""}
         </div>
 
         ${isAdmin || (isModerator && allowModEditInfo) ? `
@@ -8289,8 +8948,8 @@ async function openGroupInfoModal() {
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                   </span>
                   <div class="group-mod-perm-text">
-                    <strong>Moderator permissions</strong>
-                    <span>Allow moderators to edit info, mute chat & set limits</span>
+                    <strong>${t("grp_mod_perms")}</strong>
+                    <span>${t("grp_mod_perms_desc")}</span>
                   </div>
                 </div>
                 <span class="group-pill-switch">
@@ -8302,16 +8961,16 @@ async function openGroupInfoModal() {
             ` : ""}
             <label class="group-mod-perm-row" for="toggleGroupMuted">
               <div class="group-mod-perm-text">
-                <strong>Mute group</strong>
-                <span>Only Admin & Moderators can send messages</span>
+                <strong>${t("grp_mute")}</strong>
+                <span>${t("grp_mute_desc")}</span>
               </div>
               <input id="toggleGroupMuted" type="checkbox" class="group-mod-perm-toggle" ${grp.isMuted ? "checked" : ""}>
             </label>
             <div style="border-top: 1px solid rgba(15, 23, 42, 0.06);"></div>
             <div class="group-mod-perm-row">
               <div class="group-mod-perm-text">
-                <strong>Max members</strong>
-                <span>Limit total members allowed in this group</span>
+                <strong>${t("grp_max_members")}</strong>
+                <span>${t("grp_max_members_desc")}</span>
               </div>
               <select id="groupMaxMembersSelect" class="group-limit-select" aria-label="Max members">
                 ${[25, 50, 100, 250, 500].map((n) => `<option value="${n}" ${(Number(grp.maxMembers) || 250) === n ? "selected" : ""}>${n}</option>`).join("")}
@@ -8320,8 +8979,8 @@ async function openGroupInfoModal() {
             <div style="border-top: 1px solid rgba(15, 23, 42, 0.06);"></div>
             <div class="group-mod-perm-row">
               <div class="group-mod-perm-text">
-                <strong>Slow mode</strong>
-                <span>Cooldown per member (Admin & Mods exempt)</span>
+                <strong>${t("grp_slow_mode")}</strong>
+                <span>${t("grp_slow_mode_desc")}</span>
               </div>
               <select id="groupSlowModeSelect" class="group-limit-select" aria-label="Slow mode">
                 ${[[0, "Off"], [5, "5s"], [15, "15s"], [30, "30s"], [60, "1m"], [300, "5m"]].map(([val, lbl]) => `<option value="${val}" ${(Number(grp.slowModeSeconds) || 0) === val ? "selected" : ""}>${lbl}</option>`).join("")}
@@ -8401,7 +9060,7 @@ async function openGroupInfoModal() {
         ` : ""}
 
         <div class="group-members-head">
-          <label class="auth-label">Members (${members.length})</label>
+          <label class="auth-label">${t("grp_members")} (${members.length})</label>
         </div>
         <div class="group-members-card">
           ${members.map((m, idx) => `
@@ -8411,20 +9070,20 @@ async function openGroupInfoModal() {
                   <img id="gmInfoImg_${idx}" alt="Member photo" hidden>
                   <span id="gmInfoFb_${idx}" class="avatar-fallback"><svg class="avatar-empty-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg></span>
                 </div>
-                <strong>${escapeHtmlText((m.display_name || "").trim() || "Stranger")}${m.id === currentProfile.id ? " (You)" : ""}</strong>
+                <strong>${escapeHtmlText((m.display_name || "").trim() || "Stranger")}${m.id === currentProfile.id ? ` (${t("common_you")})` : ""}</strong>
               </div>
               <div class="group-member-actions">
                 ${m.id === grp.createdBy
                   ? '<span class="group-admin-pill">Admin</span>'
                   : (m.role === "moderator" ? '<span class="group-mod-pill">Moderator</span>' : "")}
                 ${isAdmin && m.id !== grp.createdBy ? `
-                  <button type="button" class="group-role-toggle-btn${m.role === "moderator" ? " is-mod" : ""}" data-toggle-role="${escapeHtmlAttr(m.id)}" data-current-role="${m.role === "moderator" ? "moderator" : "member"}" aria-label="${m.role === "moderator" ? "Remove Moderator" : "Make Moderator"}" title="${m.role === "moderator" ? "Remove Moderator" : "Make Moderator"}">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                  </button>
-                  <button type="button" class="group-remove-member-btn" data-remove-member="${escapeHtmlAttr(m.id)}" aria-label="Remove member" title="Remove member"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="17" y1="11" x2="23" y2="11"/></svg></button>
+                  <button type="button" class="row-more-btn group-member-more-btn" data-member-menu="${escapeHtmlAttr(m.id)}" aria-label="Member options" title="Options">${THREE_DOTS_SVG}</button>
+                  <button type="button" class="group-role-toggle-btn${m.role === "moderator" ? " is-mod" : ""}" data-toggle-role="${escapeHtmlAttr(m.id)}" data-current-role="${m.role === "moderator" ? "moderator" : "member"}" hidden></button>
+                  <button type="button" class="group-remove-member-btn" data-remove-member="${escapeHtmlAttr(m.id)}" hidden></button>
                 ` : ""}
                 ${isModerator && m.id !== grp.createdBy && m.id !== currentProfile.id && m.role !== "moderator" ? `
-                  <button type="button" class="group-remove-member-btn" data-request-kick="${escapeHtmlAttr(m.id)}" data-request-kick-name="${escapeHtmlAttr((m.display_name || "").trim() || "this member")}" aria-label="Request kick" title="Request kick (needs Admin approval)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="17" y1="11" x2="23" y2="11"/></svg></button>
+                  <button type="button" class="row-more-btn group-member-more-btn" data-member-menu="${escapeHtmlAttr(m.id)}" aria-label="Member options" title="Options">${THREE_DOTS_SVG}</button>
+                  <button type="button" class="group-remove-member-btn" data-request-kick="${escapeHtmlAttr(m.id)}" data-request-kick-name="${escapeHtmlAttr((m.display_name || "").trim() || "this member")}" hidden></button>
                 ` : ""}
               </div>
             </div>
@@ -8435,7 +9094,7 @@ async function openGroupInfoModal() {
           <div class="group-members-card group-action-card-wrap is-bottom">
             <button id="groupInfoLeaveBtn" type="button" class="group-action-row-btn is-danger">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-              <span>Leaving group</span>
+              <span>${t("grp_leave")}</span>
             </button>
           </div>
         ` : ""}
@@ -8478,8 +9137,9 @@ async function openGroupInfoModal() {
             });
           }
           refreshFriendsOverview();
-          openGroupInfoModal();
+          openGroupInfoModal({ silent: true });
         } catch (err) {
+          setGroupInfoBusy(false);
           if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || "Failed to respond.";
           btn.disabled = false;
         }
@@ -8498,13 +9158,50 @@ async function openGroupInfoModal() {
 
     document.querySelectorAll(".group-info-member-row[data-view-member]").forEach((row) => {
       row.addEventListener("click", (ev) => {
-        if (ev.target.closest("[data-remove-member], [data-toggle-role], [data-request-kick]")) return;
+        if (ev.target.closest("[data-remove-member], [data-toggle-role], [data-request-kick], [data-member-menu], .row-more-btn")) return;
         const memberId = row.getAttribute("data-view-member");
         const memberName = row.getAttribute("data-member-name") || "Stranger";
         const memberAvatar = row.getAttribute("data-member-avatar") || null;
         if (!memberId) return;
         modalReturnHandler = () => openGroupInfoModal();
         openUserMiniProfile(memberId, memberName, memberAvatar);
+      });
+    });
+
+    document.querySelectorAll("[data-member-menu]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const row = btn.closest(".group-info-member-row");
+        if (!row) return;
+        const roleBtn = row.querySelector("[data-toggle-role]");
+        const removeBtn = row.querySelector("[data-remove-member]");
+        const kickReqBtn = row.querySelector("[data-request-kick]");
+        const items = [];
+        if (roleBtn) {
+          const isModNow = roleBtn.getAttribute("data-current-role") === "moderator";
+          items.push({
+            label: isModNow ? "Remove Moderator" : "Make Moderator",
+            icon: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+            onClick: () => roleBtn.click()
+          });
+        }
+        if (removeBtn) {
+          items.push({
+            label: "Remove member",
+            danger: true,
+            icon: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="17" y1="11" x2="23" y2="11"/></svg>`,
+            onClick: () => removeBtn.click()
+          });
+        }
+        if (kickReqBtn) {
+          items.push({
+            label: "Request removal",
+            danger: true,
+            icon: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="17" y1="11" x2="23" y2="11"/></svg>`,
+            onClick: () => kickReqBtn.click()
+          });
+        }
+        openRowActionMenu(btn, items);
       });
     });
 
@@ -8595,10 +9292,10 @@ async function openGroupInfoModal() {
         if (activeChatMode === "group" && activeGroupChat?.id === groupId) {
           loadGroupMessages();
         }
-        if ($("groupInfoStatus")) $("groupInfoStatus").textContent = isMuted ? "Group muted (Admin & Moderators only)." : "Group unmuted.";
+        if ($("groupInfoStatus")) $("groupInfoStatus").textContent = isMuted ? (getAppLang() === "id" ? "Grup dibisukan (khusus Admin & Moderator)." : "Group muted (Admin & Moderators only).") : (getAppLang() === "id" ? "Suara grup diaktifkan." : "Group unmuted.");
       } catch (err) {
         toggle.checked = !isMuted;
-        if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || "Failed to update mute setting.";
+        if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || (getAppLang() === "id" ? "Gagal memperbarui pengaturan bisu." : "Failed to update mute setting.");
       } finally {
         toggle.disabled = false;
       }
@@ -8612,7 +9309,7 @@ async function openGroupInfoModal() {
         const r = await callFriendsApi("set_group_mod_edit_permission", { groupId, allow });
         if (!r?.success) throw new Error(r?.error || "Failed to update permission.");
         grp.allowModEditInfo = allow;
-        if ($("groupInfoStatus")) $("groupInfoStatus").textContent = allow ? "Moderators can now edit group info." : "Only Admin can edit group info.";
+        if ($("groupInfoStatus")) $("groupInfoStatus").textContent = allow ? t("grp_mods_can_edit") : t("grp_only_admin_edit");
       } catch (err) {
         toggle.checked = !allow;
         if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || "Failed to update permission.";
@@ -8628,21 +9325,18 @@ async function openGroupInfoModal() {
         const nextRole = curRole === "moderator" ? "member" : "moderator";
         const targetMem = members.find((m) => m.id === targetId);
         const targetName = (targetMem?.display_name || "").trim() || "this member";
-        const confirmed = await showModal(
+        const confirmed = await showGroupActionConfirm(
           nextRole === "moderator" ? "Make Moderator" : "Remove Moderator",
-          `<p>${nextRole === "moderator"
+          nextRole === "moderator"
             ? `Promote <strong>${escapeHtmlText(targetName)}</strong> to <strong>Moderator</strong>? They can submit kick requests for your approval.`
-            : `Change <strong>${escapeHtmlText(targetName)}</strong> back to a regular <strong>Member</strong>?`}</p>`,
-          [
-            { label: "Cancel", value: false },
-            { label: nextRole === "moderator" ? "Make Moderator" : "Confirm", value: true, className: "primary" }
-          ]
+            : `Change <strong>${escapeHtmlText(targetName)}</strong> back to a regular <strong>Member</strong>?`,
+          nextRole === "moderator" ? "Make Moderator" : "Confirm",
+          "primary"
         );
-        if (!confirmed) {
-          openGroupInfoModal();
-          return;
-        }
+        if (!confirmed) return;
         try {
+          $("appModal").classList.add("is-fullpage");
+          setGroupInfoBusy(true, "Updating role...");
           const r = await callFriendsApi("set_group_member_role", { groupId, targetId, role: nextRole });
           if (!r?.success) throw new Error(r?.error || "Failed to update role.");
           const otherMemberIds = members.map((m) => m.id).filter((id) => id && id !== currentProfile.id);
@@ -8661,10 +9355,11 @@ async function openGroupInfoModal() {
             });
           }
           refreshFriendsOverview();
-          openGroupInfoModal();
+          await openGroupInfoModal({ silent: true });
         } catch (err) {
+          setGroupInfoBusy(false);
           if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || "Failed to update role.";
-          openGroupInfoModal();
+          openGroupInfoModal({ silent: true });
         }
       });
     });
@@ -8691,7 +9386,7 @@ async function openGroupInfoModal() {
         cancelBtn.textContent = "Cancel";
         cancelBtn.addEventListener("click", () => {
           modalReturnHandler = null;
-          openGroupInfoModal();
+          openGroupInfoModal({ silent: true });
         });
         const submitBtn = document.createElement("button");
         submitBtn.type = "button";
@@ -8719,7 +9414,7 @@ async function openGroupInfoModal() {
               });
             }
             modalReturnHandler = null;
-            openGroupInfoModal();
+            openGroupInfoModal({ silent: true });
           } catch (err) {
             if ($("kickRequestError")) $("kickRequestError").textContent = err.message || "Failed to send kick request.";
             submitBtn.disabled = false;
@@ -8767,7 +9462,7 @@ async function openGroupInfoModal() {
             }
             refreshFriendsOverview();
           }
-          openGroupInfoModal();
+          openGroupInfoModal({ silent: true });
         } catch (err) {
           if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || "Failed to process kick request.";
           btn.disabled = false;
@@ -8779,26 +9474,29 @@ async function openGroupInfoModal() {
       leaveActiveGroup();
     });
 
+    if (isSilent && modalBodyEl && prevScrollTop > 0) {
+      modalBodyEl.scrollTop = prevScrollTop;
+    }
+    setGroupInfoBusy(false);
+    startGroupInfoLivePoll(groupId);
+
     document.querySelectorAll("[data-remove-member]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const targetId = btn.getAttribute("data-remove-member");
         if (!targetId) return;
         const targetMem = members.find((m) => m.id === targetId);
         const targetName = (targetMem?.display_name || "").trim() || "this member";
-        const confirmed = await showModal(
+        const confirmed = await showGroupActionConfirm(
           "Remove Member",
-          `<p>Remove <strong>${escapeHtmlText(targetName)}</strong> from <strong>${escapeHtmlText(grp.name || "this group")}</strong>?</p>`,
-          [
-            { label: "Cancel", value: false },
-            { label: "Remove", value: true, className: "danger" }
-          ]
+          `Remove <strong>${escapeHtmlText(targetName)}</strong> from <strong>${escapeHtmlText(grp.name || "this group")}</strong>?`,
+          "Remove",
+          "danger"
         );
-        if (!confirmed) {
-          openGroupInfoModal();
-          return;
-        }
+        if (!confirmed) return;
         btn.disabled = true;
         try {
+          $("appModal").classList.add("is-fullpage");
+          setGroupInfoBusy(true, "Removing member...");
           const r = await callFriendsApi("remove_group_member", { groupId, targetId });
           if (!r?.success) throw new Error(r?.error || "Failed to remove member.");
           sendUserInboxPing([targetId], {
@@ -8811,8 +9509,9 @@ async function openGroupInfoModal() {
             preview: `You were removed from ${grp.name || "Group"}`
           });
           refreshFriendsOverview();
-          openGroupInfoModal();
+          await openGroupInfoModal({ silent: true });
         } catch (err) {
+          setGroupInfoBusy(false);
           if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || "Failed to remove member.";
           btn.disabled = false;
         }
@@ -8941,6 +9640,7 @@ async function loadVideoIntoCard(message, viewBox, headerBtn) {
     videoEl.className = "video-message-player";
     videoEl.src = result.videoUrl;
     videoEl.controls = true;
+    lockVideoNoDownload(videoEl);
     videoEl.loop = true;
     videoEl.playsInline = true;
     videoEl.setAttribute("playsinline", "");
@@ -9019,7 +9719,7 @@ function renderVideoMessageCard(message, onToggleMenu = null) {
 
   const arrow = document.createElement("span");
   arrow.className = "photo-message-arrow video-message-arrow";
-  arrow.textContent = "›";
+  arrow.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
 
   const viewBox = document.createElement("div");
   viewBox.className = "video-view photo-view";
@@ -9249,7 +9949,7 @@ async function openReceivedPhoto(message, card, button) {
     );
 
     if (title) {
-      title.textContent = "Photo";
+      title.textContent = t("media_photo");
     }
 
     setChatNotice(
@@ -9393,9 +10093,7 @@ async function startSearch() {
     }
 
     if (result.matched && result.conversationId) {
-      playMatchSound();
-      updatePartnerProfileFromPayload(result);
-      await openChat(result.conversationId);
+      await playMatchRevealAndOpen(result);
       return;
     }
 
@@ -9437,8 +10135,7 @@ async function waitForMatch() {
       );
 
       if (result.matched && result.conversationId) {
-        updatePartnerProfileFromPayload(result);
-        await openChat(result.conversationId);
+        await playMatchRevealAndOpen(result);
         return;
       }
 
@@ -9614,6 +10311,7 @@ function toggleChatPinned(chatKey) {
   return nextPinned;
 }
 
+
 function getActiveChatPinKey() {
   if (activeChatMode === "friend" && activeFriendChat?.conversationId) {
     return "f:" + activeFriendChat.conversationId;
@@ -9683,7 +10381,7 @@ function removeMessageElementFromDom(messageId) {
           const latest = next[next.length - 1];
           if (latest) {
             const sName = (latest.sender_name || (latest.sender_id === currentProfile?.id ? currentProfile?.display_name : "") || "Member").trim();
-            grp.lastMessage = latest.message_type === "system" ? makeOverviewPreview(latest) : `${sName}: ${makeOverviewPreview(latest)}`;
+            grp.lastMessage = latest.message_type === "system" ? translateSystemMsgId(makeOverviewPreview(latest)) : `${sName}: ${makeOverviewPreview(latest)}`;
             grp.lastMessageAt = latest.created_at;
             grp.lastSenderId = latest.sender_id;
           } else {
@@ -9923,6 +10621,7 @@ async function deleteMessageFromChat(message, action) {
 
 function addMessage(message, options = {}) {
   if (!message || !message.id) return;
+  if (isMediaMessageExpired(message)) return;
 
   if (knownMessages.has(message.id)) return;
 
@@ -9938,9 +10637,9 @@ function addMessage(message, options = {}) {
     const sysEl = document.createElement("div");
     sysEl.className = "group-system-pill";
     sysEl.dataset.messageId = message.id;
-    sysEl.textContent = message.content || "";
+    sysEl.textContent = translateSystemMsgId(message.content || "");
     targetEl?.appendChild(sysEl);
-    if (shouldAutoScroll) scrollMessagesToBottom();
+    if (shouldAutoScroll) scrollToBottom(messagesEl);
     return;
   }
 
@@ -9970,7 +10669,7 @@ function addMessage(message, options = {}) {
   const replyOption = document.createElement("button");
   replyOption.type = "button";
   replyOption.className = "message-context-option";
-  replyOption.innerHTML = `<span class="context-option-label">${APP_SVG_ICONS.reply}<span>Reply</span></span>`;
+  replyOption.innerHTML = `<span class="context-option-label">${APP_SVG_ICONS.reply}<span>${t("msg_reply")}</span></span>`;
   replyOption.addEventListener("click", event => {
     event.stopPropagation();
     contextMenu.style.display = "none";
@@ -9981,7 +10680,7 @@ function addMessage(message, options = {}) {
   const reactOption = document.createElement("button");
   reactOption.type = "button";
   reactOption.className = "message-context-option";
-  reactOption.innerHTML = `<span class="context-option-label">${APP_SVG_ICONS.react}<span>React</span></span>`;
+  reactOption.innerHTML = `<span class="context-option-label">${APP_SVG_ICONS.react}<span>${t("msg_react")}</span></span>`;
   reactOption.addEventListener("click", event => {
     event.stopPropagation();
     contextMenu.style.display = "none";
@@ -10006,7 +10705,7 @@ function addMessage(message, options = {}) {
   const hideButton = document.createElement("button");
   hideButton.type = "button";
   hideButton.className = "delete-choice-btn";
-  hideButton.innerHTML = `<span class="context-option-label">${APP_SVG_ICONS.trash}<span>Delete for me</span></span>`;
+  hideButton.innerHTML = `<span class="context-option-label">${APP_SVG_ICONS.trash}<span>${t("msg_del_me")}</span></span>`;
 
   hideButton.addEventListener("click", event => {
     event.stopPropagation();
@@ -10024,7 +10723,7 @@ function addMessage(message, options = {}) {
     deleteEveryoneButton = document.createElement("button");
     deleteEveryoneButton.type = "button";
     deleteEveryoneButton.className = "delete-choice-btn danger-choice";
-    deleteEveryoneButton.innerHTML = `<span class="context-option-label">${APP_SVG_ICONS.trash}<span>Delete for everyone</span></span>`;
+    deleteEveryoneButton.innerHTML = `<span class="context-option-label">${APP_SVG_ICONS.trash}<span>${t("msg_del_everyone")}</span></span>`;
 
     bindTransientFlash(deleteEveryoneButton, "is-red-flash", 150);
 
@@ -10067,8 +10766,8 @@ function addMessage(message, options = {}) {
 
     const replyContent = getReplyDisplayText(message.reply);
     const replyAuthor = message.reply.isMine
-      ? "You: "
-      : ((message.reply.sender_name || "").trim() ? `${message.reply.sender_name.trim()}: ` : "Them: ");
+      ? (getAppLang() === "id" ? "Kamu: " : "You: ")
+      : ((message.reply.sender_name || "").trim() ? `${message.reply.sender_name.trim()}: ` : (getAppLang() === "id" ? "Dia: " : "Them: "));
 
     quote.textContent = replyAuthor + replyContent;
 
@@ -10153,11 +10852,11 @@ function addMessage(message, options = {}) {
 
     const title = document.createElement("span");
     title.className = "photo-message-title";
-    title.textContent = "Photo";
+    title.textContent = t("media_photo");
 
     const arrow = document.createElement("span");
     arrow.className = "photo-message-arrow";
-    arrow.textContent = "›";
+    arrow.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
 
     const view = document.createElement("div");
     view.className = "photo-view";
@@ -10261,7 +10960,13 @@ function addMessage(message, options = {}) {
 
   const time = document.createElement("div");
   time.className = "message-time";
-  time.textContent = formatMessageTime(message.created_at);
+  if (isEphemeralMediaType(message.message_type)) {
+    item.dataset.mediaCreatedAt = String(message.created_at || "");
+    time.classList.add("has-ttl-clock");
+    time.innerHTML = `<span>${escapeHtmlText(formatMessageTime(message.created_at))}</span><span class="media-ttl-badge" title="Auto-deletes after 24 hours" aria-label="Auto-deletes after 24 hours"><span class="media-ttl-dot" aria-hidden="true">·</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>${t("media_24h")}</span></span>`;
+  } else {
+    time.textContent = formatMessageTime(message.created_at);
+  }
 
   item.appendChild(time);
   item.appendChild(contextMenu);
@@ -11323,6 +12028,7 @@ function subscribeRealtime() {
         };
 
         refreshPartnerMessageHeaders();
+        syncRandomHeaderAvatar();
 
         if (senderId && payload.hasAvatar && !nextAvatar) {
           await fetchPartnerProfileById(senderId);
@@ -11467,21 +12173,21 @@ function configureChatHeaderUI(mode, customTitle = "", customAvatarUrl = null, c
   }
   if ($("chatBrandSubtitle")) {
     $("chatBrandSubtitle").textContent = isGroup
-      ? (customSubtitle || "Group Chat")
+      ? (customSubtitle || (getAppLang() === "id" ? "Chat Grup" : "Group Chat"))
       : isFriend
-      ? "Friend Direct Message"
+      ? (getAppLang() === "id" ? "Pesan Langsung Teman" : "Friend Direct Message")
       : isGlobal
-      ? "Shared room for all users"
-      : "Anonymous chat";
+      ? (getAppLang() === "id" ? "Ruang bersama untuk semua pengguna" : "Shared room for all users")
+      : (getAppLang() === "id" ? "Obrolan anonim" : "Anonymous chat");
   }
   if ($("chatIntroText")) {
     $("chatIntroText").textContent = isGroup
-      ? "GROUP CHAT · MEMBERS ONLY"
+      ? (getAppLang() === "id" ? "CHAT GRUP · KHUSUS ANGGOTA" : "GROUP CHAT · MEMBERS ONLY")
       : isFriend
-      ? "FRIEND DIRECT MESSAGE"
+      ? (getAppLang() === "id" ? "PESAN LANGSUNG TEMAN" : "FRIEND DIRECT MESSAGE")
       : isGlobal
-      ? "GLOBAL CHAT ROOM · JOIN & LEAVE ANYTIME"
-      : "ANONYMOUS CONVERSATION";
+      ? (getAppLang() === "id" ? "RUANG OBROLAN GLOBAL · MASUK & KELUAR KAPAN SAJA" : "GLOBAL CHAT ROOM · JOIN & LEAVE ANYTIME")
+      : (getAppLang() === "id" ? "OBROLAN ANONIM" : "ANONYMOUS CONVERSATION");
   }
   syncGroupRoomTabs();
   const actionsMenu = $("chatActionsMenu") || document.querySelector(".chat-actions");
@@ -11808,10 +12514,13 @@ function renderGlobalMessageRows(rows) {
     }
     if (row.sender_id && (row.sender_name || row.sender_avatar)) {
       const existing = globalProfileCache.get(row.sender_id);
-      globalProfileCache.set(row.sender_id, {
-        display_name: (row.sender_name || "").trim() || existing?.display_name || "Stranger",
-        avatar_url: (row.sender_avatar || "").trim() || existing?.avatar_url || null
-      });
+      if (!existing?.fetchedAt) {
+        globalProfileCache.set(row.sender_id, {
+          display_name: (row.sender_name || "").trim() || existing?.display_name || "Stranger",
+          avatar_url: existing?.avatar_url || null,
+          fetchedAt: 0
+        });
+      }
     }
     let replyObj = row.reply || null;
     if (!replyObj && row.reply_to_id) {
@@ -11928,17 +12637,20 @@ async function subscribeGlobalChannel() {
       if (activeChatMode !== "global" || globalChannel !== ch) return;
       const state = ch.presenceState ? ch.presenceState() : {};
       const onlineCount = Math.max(1, Object.keys(state).length);
-      $("chatStatus").textContent = `Connected · ${onlineCount} online`;
+      $("chatStatus").textContent = getAppLang() === "id" ? `Terhubung · ${onlineCount} online` : `Connected · ${onlineCount} online`;
     })
     .on("broadcast", { event: "global_message" }, ({ payload }) => {
       if (activeChatMode !== "global" || !payload || !payload.id) return;
       if (payload.sender_id && isUserBlocked(payload.sender_id)) return;
       if (payload.sender_id && (payload.sender_name || payload.sender_avatar)) {
         const existing = globalProfileCache.get(payload.sender_id);
-        globalProfileCache.set(payload.sender_id, {
-          display_name: (payload.sender_name || "").trim() || existing?.display_name || "Stranger",
-          avatar_url: (payload.sender_avatar || "").trim() || existing?.avatar_url || null
-        });
+        if (!existing?.fetchedAt) {
+          globalProfileCache.set(payload.sender_id, {
+            display_name: (payload.sender_name || "").trim() || existing?.display_name || "Stranger",
+            avatar_url: existing?.avatar_url || null,
+            fetchedAt: 0
+          });
+        }
       }
       addMessage({
         ...payload,
@@ -12021,7 +12733,7 @@ async function subscribeGlobalChannel() {
       globalRealtimeReady = true;
       clearTimeout(globalReconnectTimer);
       globalReconnectTimer = null;
-      $("chatStatus").textContent = "Connected · 1 online";
+      $("chatStatus").textContent = getAppLang() === "id" ? "Terhubung · 1 online" : "Connected · 1 online";
       try {
         await ch.track({
           senderId: currentProfile.id,
@@ -12145,7 +12857,7 @@ async function sendGlobalMessage() {
   // Keep Realtime broadcast packet tiny so WebSocket never drops messages;
   // receivers automatically load full base64 avatars from stranger_profiles & cache.
   const broadcastAvatar = rawAvatar.length <= 4000 ? rawAvatar : null;
-  const senderName = (currentProfile.display_name || "").trim() || "Anonymous";
+  const senderName = (currentProfile.display_name || "").trim() || "Member";
   const createdAt = new Date().toISOString();
 
   const messageObj = {
@@ -12652,15 +13364,33 @@ const ICON_USER_PLUS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d=
 const ICON_USER_MINUS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="17" y1="11" x2="23" y2="11"/></svg>';
 
 function closeUserProfileScreen() {
-  syncPopBackSentinel("userProfileScreen");
   const details = $("userProfileMenuDetails");
   if (details) details.open = false;
   const target = userProfilePrevScreen || "hubScreen";
   const ret = userProfileReturnHandler;
   userProfileReturnHandler = null;
-  showScreen(target);
+  // Avoid racing history.go(-1) with reopening a return modal (e.g. Group Info)
+  if (typeof ret === "function") {
+    const idx = strangerNavStack.lastIndexOf("userProfileScreen");
+    if (idx !== -1) strangerNavStack.splice(idx, 1);
+  } else {
+    syncPopBackSentinel("userProfileScreen");
+  }
+  const prevFlag = isHandlingPopstate;
+  isHandlingPopstate = true;
+  try {
+    showScreen(target);
+  } finally {
+    isHandlingPopstate = prevFlag;
+  }
   if (typeof ret === "function") {
     ret();
+    try {
+      const wasHandling = isHandlingPopstate;
+      isHandlingPopstate = false;
+      pushBackSentinel("appModal");
+      isHandlingPopstate = wasHandling;
+    } catch {}
   }
 }
 
@@ -12706,7 +13436,7 @@ async function openUserMiniProfile(targetId, fallbackName = "Stranger", fallback
     modalReturnHandler = null;
   }
   if ($("appModal") && !$("appModal").hidden) {
-    closeModal(null);
+    closeModal(null, { skipPopHistory: true });
   }
 
   let prof = {
@@ -12735,7 +13465,7 @@ async function openUserMiniProfile(targetId, fallbackName = "Stranger", fallback
     if ($("userProfileHeaderName")) $("userProfileHeaderName").textContent = name;
     if ($("userProfDisplayName")) $("userProfDisplayName").textContent = name;
     if ($("userProfIdCode")) $("userProfIdCode").textContent = showId ? cleanId : "str-******";
-    if ($("userProfBioText")) $("userProfBioText").textContent = (prof.bio || "").trim() || "No bio yet.";
+    if ($("userProfBioText")) $("userProfBioText").textContent = (prof.bio || "").trim() || t("prof_no_bio");
     if ($("userProfFollowersVal")) $("userProfFollowersVal").textContent = String(Number(prof.followers_count) || 0);
     if ($("userProfFollowingVal")) $("userProfFollowingVal").textContent = String(Number(prof.following_count) || 0);
     if ($("userProfLikesVal")) $("userProfLikesVal").textContent = String(Number(prof.likes_count) || 0);
@@ -12754,13 +13484,15 @@ async function openUserMiniProfile(targetId, fallbackName = "Stranger", fallback
   let existingFriend = (friendsOverviewCache.friends || []).find((f) => f.id === cleanId);
   let isFollowingTarget = Boolean(existingFriend) || (friendsOverviewCache.outgoingIds || []).includes(cleanId);
   let followsMe = Boolean(existingFriend) || (friendsOverviewCache.incomingRequests || []).some((r) => r.senderId === cleanId);
+  let isMutualTarget = Boolean(existingFriend) || (isFollowingTarget && followsMe);
   let followersVal = Number(prof.followers_count) || 0;
+  let followActionSeq = 0;
 
   const syncFollowUI = () => {
     const followBtn = $("userProfFollowBtn");
     const msgBtn = $("userProfMsgBtn");
     const badgeEl = $("userProfRelBadge");
-    if (existingFriend) {
+    if (isMutualTarget) {
       if (followBtn) {
         followBtn.className = "sp-action-pill-btn is-secondary";
         followBtn.innerHTML = `${ICON_USER_MINUS_SVG}<span>Following</span>`;
@@ -12837,24 +13569,45 @@ async function openUserMiniProfile(targetId, fallbackName = "Stranger", fallback
       if (userProfFollowInFlight) return;
       userProfFollowInFlight = true;
       followBtn.disabled = true;
+      const mySeq = ++followActionSeq;
       const wasFollowing = isFollowingTarget;
+      const wasMutual = isMutualTarget;
       try {
         const res = await callFriendsApi(wasFollowing ? "unfollow" : "follow", { targetId: cleanId });
+        if (activeVisitedProfile?.id !== cleanId || mySeq !== followActionSeq) return;
 
-        // Update state immediately from server response (never wait on stale overview promise)
+        // Update state immediately from server response (never revert on stale overview)
         if (wasFollowing) {
           isFollowingTarget = false;
+          isMutualTarget = false;
           existingFriend = null;
           friendsOverviewCache.outgoingIds = (friendsOverviewCache.outgoingIds || []).filter((id) => id !== cleanId);
           friendsOverviewCache.friends = (friendsOverviewCache.friends || []).filter((f) => f.id !== cleanId);
+          if (wasMutual) {
+            followsMe = true;
+            if (!Array.isArray(friendsOverviewCache.incomingRequests)) friendsOverviewCache.incomingRequests = [];
+            if (!friendsOverviewCache.incomingRequests.some((r) => r.senderId === cleanId)) {
+              friendsOverviewCache.incomingRequests.push({ senderId: cleanId, display_name: prof.display_name, avatar_url: prof.avatar_url });
+            }
+          }
         } else {
           isFollowingTarget = true;
           if (!Array.isArray(friendsOverviewCache.outgoingIds)) friendsOverviewCache.outgoingIds = [];
           if (!friendsOverviewCache.outgoingIds.includes(cleanId)) {
             friendsOverviewCache.outgoingIds.push(cleanId);
           }
-          if (res?.isMutual) {
+          if (res?.isMutual || res?.status === "accepted") {
             followsMe = true;
+            isMutualTarget = true;
+            existingFriend = existingFriend || {
+              id: cleanId,
+              conversationId: res?.conversationId || null,
+              display_name: prof.display_name,
+              avatar_url: prof.avatar_url || null
+            };
+          } else {
+            isMutualTarget = false;
+            existingFriend = null;
           }
         }
 
@@ -12875,16 +13628,27 @@ async function openUserMiniProfile(targetId, fallbackName = "Stranger", fallback
         if ($("userProfStatus")) {
           $("userProfStatus").textContent = wasFollowing
             ? "Unfollowed."
-            : res?.isMutual
+            : (res?.isMutual || res?.status === "accepted")
             ? "Mutual follow! You are now friends."
             : "Followed!";
         }
 
-        // Refresh overview in background to populate conversationId if mutual
+        // Refresh overview in background to sync conversationId; only apply if still latest action
         refreshFriendsOverview().then(() => {
-          if (activeVisitedProfile?.id !== cleanId) return;
-          existingFriend = (friendsOverviewCache.friends || []).find((f) => f.id === cleanId);
-          if (existingFriend) isFollowingTarget = true;
+          if (activeVisitedProfile?.id !== cleanId || mySeq !== followActionSeq) return;
+          const refreshedFriend = (friendsOverviewCache.friends || []).find((f) => f.id === cleanId);
+          if (!wasFollowing) {
+            if (refreshedFriend) {
+              existingFriend = refreshedFriend;
+              isFollowingTarget = true;
+              followsMe = true;
+              isMutualTarget = true;
+            }
+          } else if (!refreshedFriend) {
+            existingFriend = null;
+            isFollowingTarget = false;
+            isMutualTarget = false;
+          }
           syncFollowUI();
         }).catch(() => {});
       } catch (err) {
@@ -12897,8 +13661,9 @@ async function openUserMiniProfile(targetId, fallbackName = "Stranger", fallback
   }
 
   try {
-    const [apiRes, rpcRes, directRes] = await Promise.allSettled([
+    const [apiRes, followCountsRes, rpcRes, directRes] = await Promise.allSettled([
       callProfileApi("get_public_profile", { targetId: cleanId }),
+      callFriendsApi("get_follow_counts", { targetId: cleanId }),
       supabase.rpc("get_profile_privacy_meta", { p_target_id: cleanId }),
       supabase
         .from("stranger_profiles")
@@ -12912,6 +13677,17 @@ async function openUserMiniProfile(targetId, fallbackName = "Stranger", fallback
       prof = { ...prof, ...apiRes.value.profile };
       followersVal = Number(prof.followers_count) || 0;
       updated = true;
+    }
+    if (followCountsRes.status === "fulfilled" && followCountsRes.value?.success) {
+      if (typeof followCountsRes.value.followersCount === "number") {
+        prof.followers_count = followCountsRes.value.followersCount;
+        followersVal = followCountsRes.value.followersCount;
+        updated = true;
+      }
+      if (typeof followCountsRes.value.followingCount === "number") {
+        prof.following_count = followCountsRes.value.followingCount;
+        updated = true;
+      }
     }
     const rpcRow = (rpcRes.status === "fulfilled" && !rpcRes.value?.error)
       ? (Array.isArray(rpcRes.value?.data) ? rpcRes.value.data[0] : rpcRes.value?.data)
@@ -12971,7 +13747,7 @@ function formatChatRowTime(iso) {
     d.getFullYear() === yest.getFullYear() &&
     d.getMonth() === yest.getMonth() &&
     d.getDate() === yest.getDate();
-  if (isYesterday) return "Yesterday";
+  if (isYesterday) return t("time_yesterday");
   return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
@@ -12989,19 +13765,19 @@ function renderFriendsScreenList() {
 
   if (chatsTabBtn) {
     const lbl = $("friendsTabChatsLabel");
-    if (lbl) lbl.textContent = "Chats";
+    if (lbl) lbl.textContent = t("hub_chats");
     chatsTabBtn.classList.toggle("is-active", activeFriendsScreenTab === "chats");
   }
   if (reqsTabBtn) {
     const cnt = $("friendsTabReqsCount");
-    if (cnt) cnt.textContent = "Notifications";
+    if (cnt) cnt.textContent = t("hub_notifications");
     reqsTabBtn.classList.toggle("is-active", activeFriendsScreenTab === "requests");
   }
   if (titleEl) {
-    titleEl.textContent = activeFriendsScreenTab === "requests" ? "Follow Back" : "Friend Chat";
+    titleEl.textContent = activeFriendsScreenTab === "requests" ? t("hub_follow_back") : t("hub_friend_chat");
   }
   if ($("hubTopbarTitle") && activeHubTab === "chats") {
-    $("hubTopbarTitle").textContent = activeFriendsScreenTab === "requests" ? "Notifications" : "Chats";
+    $("hubTopbarTitle").textContent = activeFriendsScreenTab === "requests" ? t("hub_notifications") : t("nav_chats");
   }
   const showFabList = activeHubTab === "chats" && activeFriendsScreenTab === "chats";
   if ($("newGroupBtn")) {
@@ -13042,12 +13818,12 @@ function renderFriendsScreenList() {
 
     if (totalChats === 0) {
       if (hasActiveRandomChat) {
-        listContainer.innerHTML = '<div class="friends-list-stack">' + activeRandomRowHtml + '</div><div class="friends-empty-state">No mutual friends yet. Follow someone in Global Chat or 1-on-1 chat and have them follow you back.</div>';
+        listContainer.innerHTML = `<div class="friends-list-stack">${activeRandomRowHtml}</div><div class="friends-empty-state">${getAppLang() === "id" ? "Belum ada teman saling ikuti. Ikuti seseorang di Chat Global atau obrolan 1-lawan-1 dan minta mereka mengikuti balik." : "No mutual friends yet. Follow someone in Global Chat or 1-on-1 chat and have them follow you back."}</div>`;
         listContainer.querySelector("[data-resume-random-chat]")?.addEventListener("click", () => {
           if (conversationId) openChat(conversationId);
         });
       } else {
-        listContainer.innerHTML = '<div class="friends-empty-state">No mutual friends yet. Follow someone in Global Chat or 1-on-1 chat and have them follow you back.</div>';
+        listContainer.innerHTML = `<div class="friends-empty-state">${getAppLang() === "id" ? "Belum ada teman saling ikuti. Ikuti seseorang di Chat Global atau obrolan 1-lawan-1 dan minta mereka mengikuti balik." : "No mutual friends yet. Follow someone in Global Chat or 1-on-1 chat and have them follow you back."}</div>`;
       }
       return;
     }
@@ -13117,7 +13893,7 @@ function renderFriendsScreenList() {
           let label = "";
           let body = text;
           if (body.startsWith("You: ")) {
-            label += "You: ";
+            label += getAppLang() === "id" ? "Kamu: " : "You: ";
             body = body.slice(5);
           }
           if (body.startsWith("Replied to story: ")) {
@@ -13154,9 +13930,9 @@ function renderFriendsScreenList() {
               const gCleared = getGroupClearedAt(g.id);
               const gMsgTs = Date.parse(g.lastMessageAt || 0);
               if (gCleared && Number.isFinite(gMsgTs) && gMsgTs <= gCleared) {
-                return escapeHtmlText(`${memberCount} members`);
+                return escapeHtmlText(`${memberCount} ${t("grp_members_lower")}`);
               }
-              return g.lastMessage ? formatPreviewHtml(g.lastMessage, { isGroup: true }) : escapeHtmlText(`${memberCount} members`);
+              return g.lastMessage ? formatPreviewHtml(g.lastMessage, { isGroup: true }) : escapeHtmlText(`${memberCount} ${t("grp_members_lower")}`);
             })();
         const reqBadges = `${reqCount > 0 ? `<span class="group-status-pill is-req">${reqCount} req</span>` : ""}${kickReqCount > 0 ? `<span class="group-status-pill is-kick-req">${kickReqCount} req</span>` : ""}`;
         const statusPill = isKicked
@@ -13248,31 +14024,27 @@ function renderFriendsScreenList() {
       renderAvatarElement($(`groupRowImg_${idx}`), $(`groupRowFb_${idx}`), g.avatar_url);
     });
 
-    const attachPinGesture = (btn, pinKey, labelText) => {
+    const CHAT_MENU_ICONS = {
+      pin: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>`,
+      unfollow: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="23" y1="11" x2="17" y2="11"/></svg>`,
+      leave: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
+      trash: `<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`
+    };
+
+    const attachChatRowMenuGesture = (btn, buildItems) => {
       let holdTimer = null;
       let held = false;
-      const promptPin = async () => {
-        const currentlyPinned = isChatPinned(pinKey);
-        const ok = await showModal(
-          currentlyPinned ? "Unpin Chat" : "Pin Chat",
-          `<p>${currentlyPinned ? "Unpin" : "Pin"} <strong>${escapeHtmlText(labelText)}</strong> ${currentlyPinned ? "from" : "to"} the top of your Chats list?</p>`,
-          [
-            { label: "Cancel", value: false },
-            { label: currentlyPinned ? "Unpin" : "Pin to Top", value: true, className: "primary" }
-          ]
-        );
-        if (ok) {
-          toggleChatPinned(pinKey);
-          renderFriendsScreenList();
-        }
+      const openMenu = () => {
+        const items = buildItems();
+        if (items.length) openRowActionMenu(btn, items);
       };
       btn.addEventListener("touchstart", () => {
         held = false;
         holdTimer = setTimeout(() => {
           held = true;
-          try { navigator.vibrate?.(40); } catch {}
-          promptPin();
-        }, 520);
+          try { navigator.vibrate?.(35); } catch {}
+          openMenu();
+        }, 480);
       }, { passive: true });
       const cancelHold = () => {
         if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
@@ -13281,7 +14053,7 @@ function renderFriendsScreenList() {
       btn.addEventListener("touchmove", cancelHold);
       btn.addEventListener("contextmenu", (e) => {
         e.preventDefault();
-        promptPin();
+        openMenu();
       });
       return () => held;
     };
@@ -13289,8 +14061,51 @@ function renderFriendsScreenList() {
     listContainer.querySelectorAll("[data-open-friend]").forEach((btn) => {
       const idx = Number(btn.getAttribute("data-open-friend"));
       const friend = friends[idx];
-      const wasHeld = friend?.conversationId
-        ? attachPinGesture(btn, "f:" + friend.conversationId, (friend.profile?.display_name || "").trim() || "Friend")
+      const convId = friend?.conversationId || "";
+      const friendId = friend?.id || "";
+      const chatKey = convId ? "f:" + convId : "";
+      const friendName = (friend?.profile?.display_name || "").trim() || "Friend";
+      const wasHeld = chatKey
+        ? attachChatRowMenuGesture(btn, () => {
+            const pinned = isChatPinned(chatKey);
+            return [
+              {
+                label: pinned ? t("menu_unpin_chat") : t("menu_pin_chat"),
+                icon: CHAT_MENU_ICONS.pin,
+                onClick: () => {
+                  toggleChatPinned(chatKey);
+                  renderFriendsScreenList();
+                }
+              },
+              {
+                label: t("menu_unfollow"),
+                icon: CHAT_MENU_ICONS.unfollow,
+                danger: true,
+                onClick: async () => {
+                  const confirmed = await showConfirmation(
+                    "Unfollow",
+                    `Unfollow ${friendName}? This chat will be removed from your list.`,
+                    "Unfollow"
+                  );
+                  if (!confirmed) return;
+                  if (convId) {
+                    setFriendClearedAt(convId, Date.now());
+                    friendChatMemoryCache.delete(convId);
+                  }
+                  try {
+                    if (friendId) await callFriendsApi("unfollow", { targetId: friendId });
+                    if (activeChatMode === "friend" && activeFriendChat?.id === friendId) {
+                      handleChatBackToHub();
+                    }
+                    await refreshFriendsOverview();
+                    renderFriendsScreenList();
+                  } catch (err) {
+                    await showModal("Error", `<p>${escapeHtmlText(err.message || "Failed to unfollow.")}</p>`, [{ label: "OK", value: true, className: "primary" }]);
+                  }
+                }
+              }
+            ];
+          })
         : () => false;
       btn.addEventListener("click", () => {
         if (wasHeld()) return;
@@ -13303,8 +14118,74 @@ function renderFriendsScreenList() {
     listContainer.querySelectorAll("[data-open-group]").forEach((btn) => {
       const idx = Number(btn.getAttribute("data-open-group"));
       const group = groups[idx];
-      const wasHeld = group?.id
-        ? attachPinGesture(btn, "g:" + group.id, group.name || "Group")
+      const groupId = group?.id || "";
+      const chatKey = groupId ? "g:" + groupId : "";
+      const groupName = group?.name || "Group";
+      const isKicked = group?.myStatus === "kicked";
+      const wasHeld = chatKey
+        ? attachChatRowMenuGesture(btn, () => {
+            if (isKicked) {
+              return [
+                {
+                  label: t("grp_delete"),
+                  icon: CHAT_MENU_ICONS.trash,
+                  danger: true,
+                  onClick: async () => {
+                    const confirmed = await showConfirmation(
+                      "Delete Group",
+                      `Remove "${groupName}" from your Chats list?`,
+                      "Delete"
+                    );
+                    if (!confirmed) return;
+                    try {
+                      await callFriendsApi("dismiss_kicked_group", { groupId });
+                    } catch (err) {
+                      console.warn("dismiss_kicked_group error:", err.message);
+                    }
+                    deleteGroupRoomCaches(groupId);
+                    await refreshFriendsOverview();
+                    renderFriendsScreenList();
+                  }
+                }
+              ];
+            }
+            const pinned = isChatPinned(chatKey);
+            return [
+              {
+                label: pinned ? t("menu_unpin_chat") : t("menu_pin_chat"),
+                icon: CHAT_MENU_ICONS.pin,
+                onClick: () => {
+                  toggleChatPinned(chatKey);
+                  renderFriendsScreenList();
+                }
+              },
+              {
+                label: t("grp_leave"),
+                icon: CHAT_MENU_ICONS.leave,
+                danger: true,
+                onClick: async () => {
+                  const confirmed = await showConfirmation(
+                    "Leave Group",
+                    `Leave "${groupName}"?`,
+                    "Leave Group"
+                  );
+                  if (!confirmed) return;
+                  try {
+                    const res = await callFriendsApi("leave_group", { groupId });
+                    if (!res?.success) throw new Error(res?.error || "Failed to leave group.");
+                    deleteGroupRoomCaches(groupId);
+                    if (activeChatMode === "group" && activeGroupChat?.id === groupId) {
+                      handleChatBackToHub();
+                    }
+                    await refreshFriendsOverview();
+                    renderFriendsScreenList();
+                  } catch (err) {
+                    await showModal("Error", `<p>${escapeHtmlText(err.message || "Failed to leave group.")}</p>`, [{ label: "OK", value: true, className: "primary" }]);
+                  }
+                }
+              }
+            ];
+          })
         : () => false;
       btn.addEventListener("click", () => {
         if (wasHeld()) return;
@@ -13319,8 +14200,8 @@ function renderFriendsScreenList() {
           <div class="notif-empty-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
           </div>
-          <strong>No notifications yet</strong>
-          <span>Follow requests and group updates will appear here.</span>
+          <strong>${t("notif_empty_title")}</strong>
+          <span>${t("notif_empty_desc")}</span>
         </div>
       `;
       return;
@@ -13777,10 +14658,7 @@ async function sendFriendMessage() {
 
 async function sendFriendVoiceNote(blob, durationSeconds) {
   if (!blob || sendingVoice || activeChatMode !== "friend" || !activeFriendChat?.conversationId) return;
-  if (blob.size > 1.5 * 1024 * 1024) {
-    setChatNotice("Friend Chat voice note limit is 1.5 MB.", 4000);
-    return;
-  }
+
   sendingVoice = true;
   setChatNotice("Sending voice note...");
   const msgId = (typeof crypto !== "undefined" && crypto.randomUUID)
@@ -13978,7 +14856,7 @@ async function sendFriendVideo() {
   }
 }
 
-async function openChat(id) {
+async function openChat(id, options = {}) {
   randomSeenSnapshotForOpen = (randomSeenConvId === id && randomSeenMessageIds.size > 0)
     ? new Set(randomSeenMessageIds)
     : new Set();
@@ -14016,6 +14894,10 @@ async function openChat(id) {
 
   if (!isReopeningSameChat) {
     resetPartnerProfileState();
+    if (options?.preloadedPartner?.id) {
+      partnerProfile = { ...options.preloadedPartner };
+      partnerProfileFetchedForId = options.preloadedPartner.id;
+    }
     knownMessages.clear();
     messageCache.clear();
     messageReactionCache.clear();
@@ -14228,22 +15110,39 @@ async function reportUser() {
     "Other"
   ];
 
-  const buttons = reasons.map((reason, index) => ({
-    label: `${index + 1}. ${reason}`,
-    value: index,
-    className: "report-choice"
-  }));
+  const reasonIcons = [
+    `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>`,
+    `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c0-1.1-1.1-2-2.5-2s-2.5.9-2.5 2 1.1 2 2.5 2 2.5.9 2.5 2-1.1 2-2.5 2-2.5-.9-2.5-2"/><path d="M12 6v1.5M12 16.5V18"/></svg>`,
+    `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>`,
+    `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
+    `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="9" y1="10" x2="15" y2="10"/></svg>`,
+    `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>`
+  ];
+  const listHtml = `
+    <p class="report-modal-subtitle">Select the reason that best describes the issue.</p>
+    <div class="report-reason-list" role="list">
+      ${reasons.map((reason, index) => `
+        <button type="button" class="report-reason-row" data-report-reason-idx="${index}">
+          <span class="report-reason-icon" aria-hidden="true">${reasonIcons[index] || reasonIcons[5]}</span>
+          <span class="report-reason-label">${escapeHtmlText(reason)}</span>
+          <svg class="report-reason-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      `).join("")}
+    </div>
+  `;
 
-  buttons.push({
-    label: "Cancel",
-    value: null
-  });
-
-  const selected = await showModal(
+  const selectedPromise = showModal(
     "Report User",
-    "<p>Select the reason that best describes the issue.</p>",
-    buttons
+    listHtml,
+    [{ label: "Cancel", value: null }]
   );
+  $("modalBody")?.querySelectorAll("[data-report-reason-idx]").forEach((rowBtn) => {
+    rowBtn.addEventListener("click", () => {
+      const idx = Number(rowBtn.getAttribute("data-report-reason-idx"));
+      closeModal(Number.isFinite(idx) ? idx : null);
+    });
+  });
+  const selected = await selectedPromise;
 
   if (selected === null) return;
 
@@ -14432,9 +15331,7 @@ async function nextPartner() {
     }
 
     if (result && result.matched && result.conversationId) {
-      playMatchSound();
-      updatePartnerProfileFromPayload(result);
-      await openChat(result.conversationId);
+      await playMatchRevealAndOpen(result);
       return;
     }
 
@@ -14679,6 +15576,125 @@ document.querySelectorAll("[data-hub-tab]").forEach((btn) => {
   });
 });
 
+(function initHubTabSwipe() {
+  const hubEl = $("hubScreen");
+  const track = $("hubPagerTrack");
+  if (!hubEl || !track) return;
+  const TAB_ORDER = ["chats", "discover", "profile"];
+
+  let startX = 0;
+  let startY = 0;
+  let startTime = 0;
+  let activeWidth = 1;
+  let tracking = false;
+  let dragging = false;
+  let currentOffsetPx = 0;
+  let baseIdx = 0;
+
+  const setTrackIndex = (idx, animate = true) => {
+    const clamped = Math.max(0, Math.min(TAB_ORDER.length - 1, idx));
+    track.classList.toggle("is-dragging", !animate);
+    track.style.transform = `translate3d(-${(clamped * 100) / 3}%, 0, 0)`;
+  };
+
+  const isScrollableHorizontally = (el) => {
+    let cur = el;
+    while (cur && cur !== hubEl && cur !== document.body) {
+      if (cur.matches?.(".stories-tray, .stories-collapse-wrap, .stories-list, input, textarea, select, [data-no-swipe]")) {
+        return true;
+      }
+      const style = window.getComputedStyle(cur);
+      if ((style.overflowX === "auto" || style.overflowX === "scroll") && cur.scrollWidth > cur.clientWidth + 4) {
+        return true;
+      }
+      cur = cur.parentElement;
+    }
+    return false;
+  };
+
+  hubEl.addEventListener("touchstart", (e) => {
+    tracking = false;
+    dragging = false;
+    if (!hubEl.classList.contains("active")) return;
+    if (e.touches.length !== 1) return;
+    if (typeof hasOpenBackLayer === "function" && hasOpenBackLayer()) return;
+    if (document.querySelector(".row-action-menu")) return;
+
+    const t = e.touches[0];
+    const vw = window.innerWidth || document.documentElement.clientWidth;
+    // Leave 22px screen edges free for Android Back gesture
+    if (t.clientX < 22 || t.clientX > vw - 22) return;
+    if (isScrollableHorizontally(e.target)) return;
+
+    baseIdx = Math.max(0, TAB_ORDER.indexOf(activeHubTab));
+    activeWidth = hubEl.clientWidth || vw || 1;
+    startX = t.clientX;
+    startY = t.clientY;
+    startTime = Date.now();
+    currentOffsetPx = -baseIdx * activeWidth;
+    tracking = true;
+  }, { passive: true });
+
+  hubEl.addEventListener("touchmove", (e) => {
+    if (!tracking || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const dx = t.clientX - startX;
+    const dy = t.clientY - startY;
+
+    if (!dragging) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        tracking = false;
+        return;
+      }
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        dragging = true;
+        track.classList.add("is-dragging");
+      } else {
+        return;
+      }
+    }
+
+    if (e.cancelable) e.preventDefault();
+    let adjustedDx = dx;
+    // Subtle rubber-band resistance at first & last tabs
+    if ((baseIdx === 0 && dx > 0) || (baseIdx === TAB_ORDER.length - 1 && dx < 0)) {
+      adjustedDx = dx * 0.28;
+    }
+    const offsetPx = currentOffsetPx + adjustedDx;
+    track.style.transform = `translate3d(${offsetPx}px, 0, 0)`;
+  }, { passive: false });
+
+  const finishDrag = (e) => {
+    if (!tracking) return;
+    const wasDragging = dragging;
+    tracking = false;
+    dragging = false;
+    if (!wasDragging) return;
+
+    const t = e.changedTouches?.[0];
+    const dx = t ? t.clientX - startX : 0;
+    const dt = Math.max(1, Date.now() - startTime);
+    const velocity = Math.abs(dx) / dt;
+    const threshold = Math.min(82, activeWidth * 0.22);
+
+    let nextIdx = baseIdx;
+    if (Math.abs(dx) >= threshold || (Math.abs(dx) >= 28 && velocity > 0.38)) {
+      nextIdx = dx < 0 ? baseIdx + 1 : baseIdx - 1;
+    }
+    nextIdx = Math.max(0, Math.min(TAB_ORDER.length - 1, nextIdx));
+
+    track.classList.remove("is-dragging");
+    if (nextIdx !== baseIdx) {
+      switchHubTab(TAB_ORDER[nextIdx]);
+    } else {
+      setTrackIndex(baseIdx, true);
+    }
+  };
+
+  hubEl.addEventListener("touchend", finishDrag, { passive: true });
+  hubEl.addEventListener("touchcancel", finishDrag, { passive: true });
+})();
+
 document.querySelector("#chatScreen .chat-brand")?.addEventListener("click", () => {
   if (activeChatMode === "friend" && activeFriendChat?.id) {
     openUserMiniProfile(
@@ -14800,6 +15816,72 @@ $("clearFriendChatBtn")?.addEventListener("click", async () => {
   }
 });
 
+const THREE_DOTS_SVG = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>`;
+
+function closeRowActionMenu(options = {}) {
+  const wasOpen = Boolean(document.querySelector(".row-action-menu"));
+  document.querySelectorAll(".row-action-menu-backdrop, .row-action-menu").forEach((el) => el.remove());
+  if (wasOpen) {
+    if (options && options.fromPopstate) {
+      const idx = strangerNavStack.lastIndexOf("rowMenu");
+      if (idx !== -1) strangerNavStack.splice(idx, 1);
+    } else {
+      syncPopBackSentinel("rowMenu");
+    }
+  }
+}
+
+function openRowActionMenu(anchorBtn, items = []) {
+  closeRowActionMenu();
+  if (!anchorBtn || !items.length) return;
+  pushBackSentinel("rowMenu");
+
+  const backdrop = document.createElement("div");
+  backdrop.className = "row-action-menu-backdrop";
+  backdrop.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    closeRowActionMenu();
+  });
+
+  const menu = document.createElement("div");
+  menu.className = "row-action-menu";
+  menu.setAttribute("role", "menu");
+
+  for (const item of items) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "row-action-menu-item" + (item.danger ? " is-danger" : "");
+    b.setAttribute("role", "menuitem");
+    b.innerHTML = `${item.icon || ""}<span>${escapeHtmlText(item.label || "")}</span>`;
+    b.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      closeRowActionMenu();
+      if (typeof item.onClick === "function") item.onClick();
+    });
+    menu.appendChild(b);
+  }
+
+  document.body.appendChild(backdrop);
+  document.body.appendChild(menu);
+
+  const rect = anchorBtn.getBoundingClientRect();
+  const menuRect = menu.getBoundingClientRect();
+  const vw = window.innerWidth || document.documentElement.clientWidth;
+  const vh = window.innerHeight || document.documentElement.clientHeight;
+
+  let left = rect.right - menuRect.width;
+  if (left < 12) left = 12;
+  if (left + menuRect.width > vw - 12) left = vw - menuRect.width - 12;
+
+  let top = rect.bottom + 6;
+  if (top + menuRect.height > vh - 16) {
+    top = Math.max(12, rect.top - menuRect.height - 6);
+  }
+
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(top)}px`;
+}
+
 function renderContactsScreen() {
   const listEl = $("contactsList");
   const countEl = $("contactsCountBadge");
@@ -14839,21 +15921,46 @@ function renderContactsScreen() {
           <small>${shortId}${blocked ? " · Blocked" : ""}</small>
         </div>
         <div class="contact-manage-actions">
-          <button type="button" class="contact-act-btn is-chat" data-contact-act="chat" data-id="${shortId}" title="Chat" aria-label="Chat with ${escapeHtmlText(name)}">
-            <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          </button>
-          <button type="button" class="contact-act-btn is-unfollow" data-contact-act="unfollow" data-id="${shortId}" title="Unfollow" aria-label="Unfollow ${escapeHtmlText(name)}">
-            <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
-          </button>
-          <button type="button" class="contact-act-btn is-block${blocked ? " is-blocked" : ""}" data-contact-act="block" data-id="${shortId}" title="${blocked ? "Unblock" : "Block"}" aria-label="${blocked ? "Unblock" : "Block"} ${escapeHtmlText(name)}">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>
-          </button>
+          <button type="button" class="row-more-btn contact-more-btn" data-contact-menu="${shortId}" aria-label="Contact options" title="Options">${THREE_DOTS_SVG}</button>
+          <button type="button" data-contact-act="chat" data-id="${shortId}" hidden></button>
+          <button type="button" data-contact-act="unfollow" data-id="${shortId}" hidden></button>
+          <button type="button" data-contact-act="block" data-id="${shortId}" data-blocked="${blocked ? "1" : "0"}" hidden></button>
         </div>
       </div>`;
   }).join("");
 
   filtered.forEach((f, i) => {
     renderAvatarElement($(`contactRowImg_${i}`), $(`contactRowFb_${i}`), f.profile?.avatar_url);
+  });
+
+  listEl.querySelectorAll("[data-contact-menu]").forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const row = btn.closest(".contact-manage-row");
+      if (!row) return;
+      const chatBtn = row.querySelector('[data-contact-act="chat"]');
+      const unfollowBtn = row.querySelector('[data-contact-act="unfollow"]');
+      const blockBtn = row.querySelector('[data-contact-act="block"]');
+      const isBlocked = blockBtn?.getAttribute("data-blocked") === "1";
+      openRowActionMenu(btn, [
+        {
+          label: "Message",
+          icon: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+          onClick: () => chatBtn?.click()
+        },
+        {
+          label: t("menu_unfollow"),
+          icon: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="22" y1="11" x2="16" y2="11"/></svg>`,
+          onClick: () => unfollowBtn?.click()
+        },
+        {
+          label: isBlocked ? "Unblock" : "Block",
+          danger: !isBlocked,
+          icon: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>`,
+          onClick: () => blockBtn?.click()
+        }
+      ]);
+    });
   });
 
   listEl.querySelectorAll("[data-contact-act]").forEach((btn) => {
@@ -14875,7 +15982,7 @@ function renderContactsScreen() {
           `<p>Unfollow <strong>${escapeHtmlText(name)}</strong>? You won't be mutual friends until you follow again.</p>`,
           [
             { label: "Cancel", value: false },
-            { label: "Unfollow", value: true, className: "danger" }
+            { label: t("menu_unfollow"), value: true, className: "danger" }
           ]
         );
         if (!ok) return;
@@ -14962,6 +16069,7 @@ $("fabRandomChatBtn")?.addEventListener("click", () => {
 });
 
 $("contactsBackBtn")?.addEventListener("click", () => {
+  syncPopBackSentinel("contactsScreen");
   showScreen("hubScreen");
 });
 
@@ -14980,6 +16088,7 @@ $("toggleHubSearchBtn")?.addEventListener("click", () => {
 });
 
 $("searchBackBtn")?.addEventListener("click", () => {
+  syncPopBackSentinel("searchScreen");
   showScreen("hubScreen");
 });
 $("groupInfoBtn")?.addEventListener("click", openGroupInfoModal);
@@ -15099,7 +16208,7 @@ $("unfriendChatBtn")?.addEventListener("click", async () => {
     `<p>Unfollow ${escapeHtmlText(activeFriendChat.profile?.display_name || "this user")}? You will no longer be mutual friends.</p>`,
     [
       { label: "Cancel", value: false },
-      { label: "Unfollow", value: true, className: "danger" }
+      { label: t("menu_unfollow"), value: true, className: "danger" }
     ]
   );
   if (!confirmed) return;
@@ -15226,19 +16335,130 @@ syncSendButtonMode();
 setupMessageReactions();
 restoreSessionOnLoad();
 
+const STRANGER_VAPID_PUBLIC_KEY = "BFmrzv00z6_gJ8EJdQCL3Ckn6EHYuK5Lbf9wqlLanARzflXdkt3OIMLDtC-WsdT5yiErScMT6a1zAmACLjegDV8";
+const PUSH_PREF_KEY = "stranger_push_enabled_v1";
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+function isPushSupported() {
+  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
+
+function isPushToggleChecked() {
+  if (!isPushSupported()) return false;
+  return Notification.permission === "granted" && localStorage.getItem(PUSH_PREF_KEY) !== "0";
+}
+
+function getPushStatusHint() {
+  if (!isPushSupported()) return t("push_unsupported");
+  if (Notification.permission === "denied") return t("push_blocked");
+  if (isPushToggleChecked()) return t("push_active");
+  return t("push_idle");
+}
+
+async function getReadyServiceWorker() {
+  if (!("serviceWorker" in navigator)) return null;
+  let reg = await navigator.serviceWorker.getRegistration("./");
+  if (!reg) {
+    reg = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+  }
+  await navigator.serviceWorker.ready;
+  return reg;
+}
+
+async function enablePushNotifications() {
+  if (!isPushSupported()) throw new Error(t("push_unsupported_device"));
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") {
+    throw new Error("Notification permission denied");
+  }
+  const reg = await getReadyServiceWorker();
+  if (!reg) throw new Error("Service worker unavailable");
+
+  let subscription = await reg.pushManager.getSubscription();
+  if (!subscription) {
+    subscription = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(STRANGER_VAPID_PUBLIC_KEY)
+    });
+  }
+
+  const subJson = subscription.toJSON();
+  await callFriendsApi("save_push_subscription", {
+    subscription: subJson,
+    userAgent: navigator.userAgent
+  });
+  localStorage.setItem(PUSH_PREF_KEY, "1");
+  return true;
+}
+
+async function disablePushNotifications() {
+  localStorage.setItem(PUSH_PREF_KEY, "0");
+  if (!isPushSupported()) return;
+  const reg = await navigator.serviceWorker.getRegistration("./");
+  const subscription = await reg?.pushManager?.getSubscription();
+  if (subscription) {
+    const endpoint = subscription.endpoint;
+    await callFriendsApi("delete_push_subscription", { endpoint }).catch(() => {});
+    await subscription.unsubscribe().catch(() => {});
+  }
+}
+
+async function syncExistingPushSubscription() {
+  if (!isPushSupported() || !currentProfile?.id) return;
+  if (Notification.permission !== "granted" || localStorage.getItem(PUSH_PREF_KEY) === "0") return;
+  try {
+    const reg = await getReadyServiceWorker();
+    if (!reg) return;
+    let subscription = await reg.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(STRANGER_VAPID_PUBLIC_KEY)
+      });
+    }
+    await callFriendsApi("save_push_subscription", {
+      subscription: subscription.toJSON(),
+      userAgent: navigator.userAgent
+    });
+  } catch (err) {
+    console.warn("Push sync skipped:", err);
+  }
+}
+
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", async () => {
     try {
-      const registrations = await navigator.serviceWorker.getRegistrations();
-      for (const reg of registrations) {
-        await reg.unregister();
-      }
-      if ("caches" in window) {
-        const cacheKeys = await caches.keys();
-        await Promise.all(cacheKeys.map((key) => caches.delete(key)));
-      }
+      await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+      navigator.serviceWorker.addEventListener("message", async (event) => {
+        if (event.data?.type !== "STRANGER_PUSH_CLICK") return;
+        const p = event.data.payload || {};
+        try {
+          if (p.type === "friend" && p.chatId) {
+            await refreshFriendsOverview().catch(() => {});
+            const fr = (friendsOverviewCache.friends || []).find((f) => f.conversationId === p.chatId || f.id === p.senderId);
+            if (fr) openFriendChat(fr);
+          } else if (p.type === "group" && p.chatId) {
+            await refreshFriendsOverview().catch(() => {});
+            const gr = (friendsOverviewCache.groups || []).find((g) => g.id === p.chatId);
+            if (gr && typeof openGroupChat === "function") openGroupChat(gr, { staffOnly: Boolean(p.staffOnly) });
+          } else if (p.type === "follow" && p.senderId) {
+            openUserProfileModal(p.senderId);
+          }
+        } catch {}
+      });
+      setTimeout(() => { syncExistingPushSubscription(); }, 2500);
     } catch (err) {
-      console.warn("Failed to clear old service worker:", err);
+      console.warn("Service worker registration failed:", err);
     }
   });
 }
@@ -15330,7 +16550,7 @@ function renderStoriesTray() {
         </div>
         <span id="myStoryAddBadge" class="story-add-badge" role="button" aria-label="Add story" title="Add story">+</span>
       </div>
-      <span class="story-tray-label">Your Story</span>
+      <span class="story-tray-label">${t("hub_your_story")}</span>
     </button>
   `);
 
@@ -15395,34 +16615,53 @@ function openAddStoryModal() {
   let selectedStoryVideoObjectUrl = "";
 
   const html = `
-    <div class="story-composer-sheet">
-      <div class="story-mode-pills">
-        <button type="button" class="story-mode-pill is-active" data-story-mode="text">Text</button>
-        <button type="button" class="story-mode-pill" data-story-mode="photo">Photo</button>
-        <button type="button" class="story-mode-pill" data-story-mode="video">Video</button>
+    <div class="story-composer-full">
+      <div class="story-full-topbar">
+        <div class="story-full-ttl-pill">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span>${t("media_24h")}</span>
+        </div>
+        <button type="button" id="storyComposerCloseBtn" class="story-full-close-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
 
-      <div id="storyTextPanel">
-        <div id="storyTextStage" class="story-text-stage" style="background:${activeBg}">
-          <textarea id="storyTextInput" class="story-text-input" maxlength="280" placeholder="Write a story..."></textarea>
+      <div id="storyTextPanel" class="story-full-panel">
+        <div id="storyTextStage" class="story-full-text-stage" style="background:${activeBg}">
+          <textarea id="storyTextInput" class="story-full-textarea" maxlength="280" placeholder="Write a story..."></textarea>
         </div>
-        <div class="story-color-row" style="margin-top:10px">
+        <div class="story-full-color-row">
           ${STORY_BG_PRESETS.map((c, i) => `<button type="button" class="story-color-swatch${i === 0 ? " is-active" : ""}" data-story-bg="${c}" style="background:${c}" aria-label="Color ${i + 1}"></button>`).join("")}
         </div>
       </div>
 
-      <div id="storyMediaPanel" hidden>
-        <div class="story-media-picker-box">
-          <input id="storyMediaFileInput" type="file" accept="image/*" hidden>
-          <img id="storyPhotoPreview" class="story-media-preview" alt="Story preview" hidden>
-          <video id="storyVideoPreview" class="story-media-preview" controls playsinline muted hidden></video>
-          <button id="storyPickMediaBtn" class="modal-action-btn" type="button" style="flex:none">Choose Photo</button>
-          <small id="storyMediaHint" style="color:#64748b;font-size:11px">Visible to mutual friends for 24 hours.</small>
+      <div id="storyMediaPanel" class="story-full-panel story-full-media-panel" hidden>
+        <input id="storyMediaFileInput" type="file" accept="image/*" hidden>
+        <img id="storyPhotoPreview" class="story-full-media-preview" alt="Story preview" hidden>
+        <video id="storyVideoPreview" class="story-full-media-preview" controls controlsList="nodownload noplaybackrate noremoteplayback" disablepictureinpicture disableremoteplayback oncontextmenu="return false;" playsinline muted hidden></video>
+        <div id="storyMediaEmptyPrompt" class="story-full-media-prompt">
+          <button id="storyPickMediaBtn" class="story-full-pick-btn" type="button">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span id="storyPickMediaLabel">Choose Photo</span>
+          </button>
+          <small id="storyMediaHint" class="story-full-media-hint">Max 20 MB · Auto-deletes in 24h</small>
         </div>
-        <input id="storyMediaCaption" class="story-caption-input" type="text" maxlength="160" placeholder="Add a caption (optional)..." style="margin-top:8px">
+        <input id="storyMediaCaption" class="story-full-caption-input" type="text" maxlength="160" placeholder="Add a caption...">
       </div>
 
-      <div id="storyComposerStatus" class="status auth-status"></div>
+      <div id="storyComposerStatus" class="story-full-status"></div>
+
+      <div class="story-full-bottombar">
+        <div class="story-full-mode-pills">
+          <button type="button" class="story-full-mode-pill is-active" data-story-mode="text">Text</button>
+          <button type="button" class="story-full-mode-pill" data-story-mode="photo">Photo</button>
+          <button type="button" class="story-full-mode-pill" data-story-mode="video">Video</button>
+        </div>
+        <button type="button" id="storyComposerPostBtn" class="story-full-share-btn">
+          <span>Share</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
+      </div>
     </div>
   `;
 
@@ -15430,20 +16669,13 @@ function openAddStoryModal() {
   $("modalTitle").textContent = "Add Story";
   $("modalBody").innerHTML = html;
   $("modalActions").innerHTML = "";
-
-  const cancelBtn = document.createElement("button");
-  cancelBtn.type = "button";
-  cancelBtn.className = "modal-action-btn";
-  cancelBtn.textContent = "Cancel";
-  cancelBtn.addEventListener("click", () => closeModal(null));
-
-  const postBtn = document.createElement("button");
-  postBtn.type = "button";
-  postBtn.className = "modal-action-btn primary";
-  postBtn.textContent = "Share Story";
-
-  $("modalActions").append(cancelBtn, postBtn);
+  $("appModal").classList.add("is-fullpage", "is-story-composer");
   $("appModal").hidden = false;
+  pushBackSentinel("appModal");
+
+  const cancelBtn = $("storyComposerCloseBtn");
+  cancelBtn?.addEventListener("click", () => closeModal(null));
+  const postBtn = $("storyComposerPostBtn");
 
   const textPanel = $("storyTextPanel");
   const mediaPanel = $("storyMediaPanel");
@@ -15458,6 +16690,7 @@ function openAddStoryModal() {
     mediaDataUrl = "";
     if (photoPrev) { photoPrev.removeAttribute("src"); photoPrev.hidden = true; }
     if (videoPrev) { videoPrev.removeAttribute("src"); videoPrev.hidden = true; }
+    if ($("storyMediaEmptyPrompt")) $("storyMediaEmptyPrompt").hidden = false;
     if (fileInput) fileInput.value = "";
   };
 
@@ -15474,10 +16707,13 @@ function openAddStoryModal() {
         textPanel.hidden = true;
         mediaPanel.hidden = false;
         fileInput.accept = activeMode === "photo" ? "image/*" : "video/*";
-        pickBtn.textContent = activeMode === "photo" ? "Choose Photo" : "Choose Video";
+        const lblEl = $("storyPickMediaLabel");
+        if (lblEl) lblEl.textContent = activeMode === "photo" ? "Choose Photo" : "Choose Video";
+        const emptyPrompt = $("storyMediaEmptyPrompt");
+        if (emptyPrompt) emptyPrompt.hidden = false;
         mediaHint.textContent = activeMode === "photo"
-          ? "Photo is compressed automatically · 24h expiry"
-          : "Max video size 50 MB · 24h expiry";
+          ? "Max 20 MB · Auto-deletes in 24h"
+          : "Max 50 MB · 30s · Auto-deletes in 24h";
       }
     });
   });
@@ -15503,9 +16739,16 @@ function openAddStoryModal() {
         photoPrev.src = mediaDataUrl;
         photoPrev.hidden = false;
         videoPrev.hidden = true;
+        if ($("storyMediaEmptyPrompt")) $("storyMediaEmptyPrompt").hidden = true;
       } else {
         if (file.size > MAX_VIDEO_BYTES) {
           if (statusEl) statusEl.textContent = "Video limit is 50 MB.";
+          fileInput.value = "";
+          return;
+        }
+        const storyDur = await getVideoDuration(file);
+        if (storyDur > MAX_VIDEO_SECONDS) {
+          if (statusEl) statusEl.textContent = "Video duration must be 30 seconds or less.";
           fileInput.value = "";
           return;
         }
@@ -15518,6 +16761,7 @@ function openAddStoryModal() {
         videoPrev.src = selectedStoryVideoObjectUrl;
         videoPrev.hidden = false;
         photoPrev.hidden = true;
+        if ($("storyMediaEmptyPrompt")) $("storyMediaEmptyPrompt").hidden = true;
       }
     } catch (err) {
       if (statusEl) statusEl.textContent = err.message || "Failed to load media.";
@@ -15663,7 +16907,7 @@ function renderActiveStorySlide() {
   }
 
   renderAvatarElement($("storyAuthorImg"), $("storyAuthorFb"), group.profile?.avatar_url);
-  if ($("storyAuthorName")) $("storyAuthorName").textContent = isMine ? "Your Story" : ((group.profile?.display_name || "").trim() || "Friend");
+  if ($("storyAuthorName")) $("storyAuthorName").textContent = isMine ? t("hub_your_story") : ((group.profile?.display_name || "").trim() || t("chat_friend_fallback"));
   if ($("storyTimeLabel")) $("storyTimeLabel").textContent = formatStoryRelativeTime(story.created_at);
   if ($("storyMoreBtn")) $("storyMoreBtn").hidden = !isMine;
   if ($("storyMoreMenu")) $("storyMoreMenu").hidden = true;
@@ -15715,7 +16959,7 @@ function renderActiveStorySlide() {
     vid.playsInline = true;
     vid.setAttribute("webkit-playsinline", "");
     vid.controls = false;
-    vid.disablePictureInPicture = true;
+    lockVideoNoDownload(vid);
 
     const isThisVideoActive = () => (
       Boolean(activeStoryViewerState) &&
@@ -16264,6 +17508,10 @@ document.addEventListener("pointerdown", () => {
 }, { passive: true });
 
 window.addEventListener("popstate", () => {
+  if (document.querySelector(".row-action-menu")) {
+    closeRowActionMenu({ fromPopstate: true });
+    return;
+  }
   if (pendingHistoryBackSkips > 0) {
     pendingHistoryBackSkips--;
     return;
@@ -16279,6 +17527,10 @@ window.addEventListener("popstate", () => {
       playBackSound();
       $("avatarCropCancelBtn")?.click();
     } else if ($("randomMatchOverlay") && !$("randomMatchOverlay").hidden) {
+      if (Date.now() - (window._randomSearchOpenedAt || 0) < 600) {
+        pushBackSentinel("randomMatchOverlay");
+        return;
+      }
       playBackSound();
       if (searching && searchReady) {
         cancelSearch();
@@ -16292,13 +17544,25 @@ window.addEventListener("popstate", () => {
     } else if ($("storyViewerOverlay") && !$("storyViewerOverlay").hidden) {
       playBackSound();
       closeStoryViewer();
+    } else if (document.querySelector(".gi-confirm-backdrop")) {
+      playBackSound();
+      const bd = document.querySelector(".gi-confirm-backdrop");
+      if (typeof bd?._giCancelFromPopstate === "function") {
+        bd._giCancelFromPopstate();
+      } else {
+        bd?.remove();
+      }
     } else if ($("appModal") && !$("appModal").hidden) {
       playBackSound();
-      const subBackBtn = $("settingsBackBtn") || $("groupModalBackBtn");
-      if (subBackBtn) {
-        subBackBtn.click();
+      if (typeof window._settingsSubpageBackHandler === "function") {
+        window._settingsSubpageBackHandler();
       } else {
-        closeModal(null);
+        const subBackBtn = $("settingsBackBtn") || $("groupModalBackBtn");
+        if (subBackBtn) {
+          subBackBtn.click();
+        } else {
+          closeModal(null);
+        }
       }
     } else if ($("authModal") && !$("authModal").hidden) {
       playBackSound();
@@ -16724,3 +17988,547 @@ if (typeof document !== "undefined") {
     }
   });
 }
+
+/* === v=20261485: Keep chat header pinned above virtual keyboard === */
+(function initChatKeyboardViewportFix() {
+  if (typeof window === "undefined") return;
+  const vv = window.visualViewport;
+  const root = document.documentElement;
+  let maxSeenHeight = window.innerHeight || 0;
+
+  function isChatScreenActive() {
+    const cs = document.getElementById("chatScreen");
+    return Boolean(cs && cs.classList.contains("active"));
+  }
+
+  function applyViewportFix() {
+    const h = vv ? vv.height : window.innerHeight;
+    const offsetTop = vv ? Math.max(0, vv.offsetTop || 0) : 0;
+    if (h > maxSeenHeight || !isChatScreenActive()) {
+      maxSeenHeight = Math.max(h, window.innerHeight || 0);
+    }
+    const kbLikelyOpen = isChatScreenActive() && (maxSeenHeight - h > 110);
+
+    root.style.setProperty("--vv-height", `${Math.round(h)}px`);
+    root.style.setProperty("--vv-offset-top", `${Math.round(offsetTop)}px`);
+    root.classList.toggle("chat-kb-open", kbLikelyOpen);
+    document.body?.classList?.toggle("chat-kb-open", kbLikelyOpen);
+
+    if (kbLikelyOpen && (window.scrollY || document.documentElement.scrollTop)) {
+      window.scrollTo(0, 0);
+    }
+  }
+
+  if (vv) {
+    vv.addEventListener("resize", applyViewportFix);
+    vv.addEventListener("scroll", applyViewportFix);
+  }
+  window.addEventListener("resize", applyViewportFix);
+  window.addEventListener("orientationchange", () => {
+    maxSeenHeight = 0;
+    setTimeout(applyViewportFix, 180);
+  });
+
+  document.addEventListener("focusin", (ev) => {
+    if (ev.target && ev.target.id === "messageInput") {
+      setTimeout(applyViewportFix, 80);
+      setTimeout(applyViewportFix, 260);
+    }
+  });
+  document.addEventListener("focusout", (ev) => {
+    if (ev.target && ev.target.id === "messageInput") {
+      setTimeout(applyViewportFix, 120);
+    }
+  });
+
+  applyViewportFix();
+})();
+
+/* === v=20261490: 24-hour silent auto-expiring media (photo, video, voice) === */
+const MEDIA_TTL_MS = 24 * 60 * 60 * 1000;
+
+function isEphemeralMediaType(type) {
+  return type === "photo" || type === "video" || type === "voice";
+}
+
+function isMediaMessageExpired(message) {
+  if (!message || !isEphemeralMediaType(message.message_type)) return false;
+  if (!message.created_at) return false;
+  const ts = new Date(message.created_at).getTime();
+  if (!Number.isFinite(ts)) return false;
+  return Date.now() - ts >= MEDIA_TTL_MS;
+}
+
+function sweepExpiredMediaBubbles() {
+  const now = Date.now();
+  document.querySelectorAll(".message[data-media-created-at]").forEach((el) => {
+    if (el.classList.contains("is-media-fading-out")) return;
+    const ts = new Date(el.dataset.mediaCreatedAt || "").getTime();
+    if (!Number.isFinite(ts)) return;
+    if (now - ts >= MEDIA_TTL_MS) {
+      el.classList.add("is-media-fading-out");
+      const msgId = el.dataset.messageId;
+      setTimeout(() => {
+        el.remove();
+        if (msgId) {
+          knownMessages.delete(msgId);
+          messageCache.delete(msgId);
+        }
+      }, 600);
+    }
+  });
+}
+
+if (typeof window !== "undefined" && !window._strangerMediaTtlSweeper) {
+  window._strangerMediaTtlSweeper = setInterval(sweepExpiredMediaBubbles, 15000);
+}
+
+/* === v=20261497: Disable download, playback-rate & PiP menu on all videos === */
+function lockVideoNoDownload(el) {
+  if (!el) return el;
+  el.setAttribute("controlsList", "nodownload noplaybackrate noremoteplayback");
+  el.disablePictureInPicture = true;
+  el.setAttribute("disablepictureinpicture", "");
+  el.setAttribute("disableremoteplayback", "");
+  el.addEventListener("contextmenu", (ev) => ev.preventDefault());
+  return el;
+}
+
+/* === v=20261509: Unified circular top-left Back button inside Settings subpage header === */
+function syncModalHeaderBackBtn(onBack) {
+  const header = document.querySelector("#appModal .modal-header");
+  const titleEl = $("modalTitle");
+  if (!header || !titleEl) return;
+  let btn = $("modalHeaderBackBtn");
+  if (!onBack) {
+    if (btn) btn.remove();
+    header.classList.remove("has-back-btn");
+    return;
+  }
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "modalHeaderBackBtn";
+    btn.className = "modal-header-back-btn";
+    btn.setAttribute("aria-label", "Back");
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
+    header.insertBefore(btn, titleEl);
+  }
+  btn.onclick = () => onBack();
+  header.classList.add("has-back-btn");
+}
+
+
+// === Language / i18n System (EN | ID) ===
+const STRANGER_LANG_KEY = "stranger_lang";
+const STRANGER_I18N = {
+  en: {
+    auth_kicker: "FIND FRIENDS · BUILD COMMUNITIES",
+    auth_title: "Meet new people.<br><span>Find your circle.</span>",
+    auth_subtitle: "Discover friends, join the 24/7 Global Room, and build your own group communities—all in one place.",
+    auth_create_id: "Create ID",
+    auth_sign_in: "Sign In with ID",
+    auth_password: "Password",
+    auth_password_ph: "Enter password",
+    auth_login_btn: "Log In",
+    auth_saved_ids: "Saved IDs on this device:",
+    auth_create_title: "Create ID & Profile",
+    auth_create_sub: "Your unique STRANGER ID",
+    auth_your_id: "Your STRANGER ID",
+    nav_chats: "Chats",
+    nav_global: "Global",
+    nav_profile: "Profile",
+    hub_stories: "Stories",
+    hub_chats: "Chats",
+    hub_notifications: "Notifications",
+    global_open_room: "Open Room",
+    global_room_title: "Global Room",
+    global_room_desc: "One shared chat room for everyone on STRANGER. Jump in, reply to messages, and meet new people anytime.",
+    global_join_cta: "Join Global Chat",
+    global_recent_activity: "Recent Activity",
+    global_tap_view: "Tap to view",
+    global_now_talking: "Now Talking About",
+    prof_following: "Following",
+    prof_followers: "Followers",
+    prof_likes: "Likes",
+    prof_edit: "Edit Profile",
+    settings_lang_group: "LANGUAGE",
+    settings_lang_title: "App Language",
+    settings_lang_desc: "English / Bahasa Indonesia",
+    settings_sound_group: "SOUND & FEEDBACK",
+    settings_sfx: "Sound Effects",
+    settings_notif_sound: "Notification Sound",
+    settings_push: "Push Notifications",
+    settings_account_group: "ACCOUNT & EXPERIENCE",
+    settings_account_pw: "Account & Password",
+    settings_profile_privacy: "Profile Privacy",
+    settings_blocked: "Blocked Users",
+    settings_help_group: "HELP & INFORMATION",
+    settings_help: "Help Center",
+    settings_about: "About STRANGER",
+    settings_privacy: "Privacy Policy",
+    settings_terms: "Terms of Use",
+    settings_logout: "Log Out / Switch ID",
+    settings_title: "Settings",
+    settings_sfx_desc: "Tap, send, back, cancel, delete & reactions",
+    settings_notif_desc: "Chime on new messages & tags",
+    auth_display_name: "Display Name (max 30 chars)",
+    auth_id_ph: "e.g. str-k9m4x2",
+    auth_name_ph: "Optional, e.g. Alex",
+    auth_pw_create_ph: "Create your password",
+    auth_bio_ph: "A short note about yourself...",
+    story_reply_ph: "Reply to story...",
+    auth_create_account: "Create Account",
+    global_loading: "Loading recent messages...",
+    prof_posts: "Posts",
+    prof_no_posts: "No posts yet",
+    prof_no_posts_desc: "Your text, photo, and video posts will appear here.",
+    prof_no_bio: "No bio yet.",
+    hub_your_story: "Your Story",
+    chat_type_ph: "Type a message...",
+    chat_friend_fallback: "Friend",
+    fab_random: "Random Chat",
+    fab_contacts: "Contacts",
+    search_title: "Find Friends",
+    search_ph: "Enter friend ID (str-...)...",
+    search_hint: "Ask your friend for their <strong>str-...</strong> ID from their Profile tab to find and follow them.",
+    contacts_filter_ph: "Filter contacts by name or ID...",
+    contacts_new_group: "New Group Chat",
+    contacts_new_group_desc: "Create a group with your friends",
+    chat_group_tab: "Group Chat",
+    chat_staff_tab: "Staff Room",
+    push_unsupported: "Not supported on this browser",
+    push_blocked: "Blocked in phone/browser settings",
+    push_active: "Alerts active when app is closed",
+    push_idle: "Get alerts even when app is closed",
+    auth_welcome_back: "Welcome back.",
+    auth_signin_sub: "Sign in with your STRANGER ID and password.",
+    auth_pass_min: "Password (min 6 chars)",
+    auth_bio_label: "Bio (max 140 chars)",
+    hub_resume_chat: "Resume Active Chat",
+    hub_resume_desc: "Return to your ongoing 1-on-1 chat",
+    global_topic_default: "Random talk",
+    global_topic_desc_default: "Mixed or casual topics in the room right now.",
+    match_title: "Finding a Stranger",
+    match_looking: "Looking for someone...",
+    menu_clear_chat: "Clear all chat",
+    menu_block_user: "Block user",
+    menu_group_info: "Group info",
+    menu_report_user: "Report user",
+    menu_new_partner: "Find new partner",
+    menu_end_chat: "End conversation",
+    menu_block: "Block",
+    menu_follow: "Follow",
+    menu_unfollow: "Unfollow",
+    chat_connected: "Connected",
+    chat_typing: "Stranger is typing...",
+    chat_anon_banner: "ANONYMOUS CONVERSATION",
+    chat_replying: "Replying to message",
+    chat_photo_selected: "Photo selected",
+    chat_video_selected: "Video selected",
+    chat_recording: "Recording",
+    chat_send_photo: "Send Photo",
+    chat_send_video: "Send Video",
+    chat_share_id: "Share My ID",
+    group_removed_msg: "You were removed from this group.",
+    prof_message: "Message",
+    prof_other_no_posts_desc: "Text, photo, and video posts from this user will appear here.",
+    crop_title: "Adjust Profile Photo",
+    crop_sub: "Drag or pinch to frame inside the circle",
+    crop_reset: "Reset",
+    crop_use: "Use Photo",
+    common_cancel: "Cancel",
+    hub_follow_back: "Follow Back",
+    hub_friend_chat: "Friend Chat",
+    time_yesterday: "Yesterday",
+    settings_account_title: "Account",
+    settings_keyboard_title: "Keyboard Settings",
+    push_unsupported_device: "Push not supported on this device",
+    grp_edit: "Edit Group",
+    grp_mod_perms: "Moderator permissions",
+    grp_mod_perms_desc: "Allow moderators to edit info, mute chat & set limits",
+    grp_mute: "Mute group",
+    grp_mute_desc: "Only Admin & Moderators can send messages",
+    grp_max_members: "Max members",
+    grp_max_members_desc: "Limit total members allowed in this group",
+    grp_slow_mode: "Slow mode",
+    grp_slow_mode_desc: "Cooldown per member (Admin & Mods exempt)",
+    grp_members: "Members",
+    grp_members_lower: "members",
+    grp_staff: "Staff",
+    grp_your_role: "Your Role",
+    grp_info_title: "Group Info",
+    settings_no_blocked: "No blocked users yet.",
+    settings_cur_pw: "Current Password",
+    settings_new_pw: "New Password (min 6 chars)",
+    settings_set_pw: "Set Password (min 6 chars)",
+    priv_everyone: "Everyone",
+    priv_followers: "Followers only",
+    priv_only_me: "Only me",
+    msg_reply: "Reply",
+    msg_react: "React",
+    msg_del_title: "Delete message",
+    msg_del_me: "Delete for me",
+    msg_del_everyone: "Delete for everyone",
+    notif_empty_title: "No notifications yet",
+    notif_empty_desc: "Follow requests and group updates will appear here.",
+    menu_pin_chat: "Pin chat",
+    menu_unpin_chat: "Unpin chat",
+    grp_leave: "Leave group",
+    grp_delete: "Delete group",
+    grp_create_title: "Create Group",
+    grp_limit_msg: "You already have a group. Each account can only create 1 group, though you can join other groups as a member.",
+    grp_only_admin_edit: "Only Admin can edit group info.",
+    grp_mods_can_edit: "Moderators can now edit group info.",
+    settings_cur_pw_ph: "Enter current password",
+    settings_min6_ph: "Minimum 6 characters",
+    settings_save_pw: "Save Password",
+    media_photo: "Photo",
+    media_voice: "VOICE",
+    media_24h: "24 hours",
+    common_you: "You",
+    story_add: "+ Add Story",
+    story_delete: "Delete Story"
+  },
+  id: {
+    auth_kicker: "CARI TEMAN · BANGUN KOMUNITAS",
+    auth_title: "Kenal orang baru.<br><span>Temukan circle-mu.</span>",
+    auth_subtitle: "Temukan teman, gabung Ruang Global 24/7, dan bangun komunitas grupmu sendiri—semua di satu tempat.",
+    auth_create_id: "Buat ID",
+    auth_sign_in: "Masuk dengan ID",
+    auth_password: "Kata Sandi",
+    auth_password_ph: "Masukkan kata sandi",
+    auth_login_btn: "Masuk",
+    auth_saved_ids: "ID tersimpan di perangkat ini:",
+    auth_create_title: "Buat ID & Profil",
+    auth_create_sub: "STRANGER ID unik milikmu",
+    auth_your_id: "STRANGER ID kamu",
+    nav_chats: "Obrolan",
+    nav_global: "Global",
+    nav_profile: "Profil",
+    hub_stories: "Cerita",
+    hub_chats: "Obrolan",
+    hub_notifications: "Notifikasi",
+    global_open_room: "Ruang Terbuka",
+    global_room_title: "Ruang Global",
+    global_room_desc: "Satu ruang obrolan bersama untuk semua pengguna STRANGER. Masuk, balas pesan, dan kenal orang baru kapan saja.",
+    global_join_cta: "Masuk Chat Global",
+    global_recent_activity: "Aktivitas Terbaru",
+    global_tap_view: "Ketuk untuk lihat",
+    global_now_talking: "Sedang Dibahas",
+    prof_following: "Mengikuti",
+    prof_followers: "Pengikut",
+    prof_likes: "Suka",
+    prof_edit: "Edit Profil",
+    settings_lang_group: "BAHASA",
+    settings_lang_title: "Bahasa Aplikasi",
+    settings_lang_desc: "Indonesia / English",
+    settings_sound_group: "SUARA & NOTIFIKASI",
+    settings_sfx: "Efek Suara",
+    settings_notif_sound: "Suara Notifikasi",
+    settings_push: "Notifikasi Push",
+    settings_account_group: "AKUN & PENGALAMAN",
+    settings_account_pw: "Akun & Kata Sandi",
+    settings_profile_privacy: "Privasi Profil",
+    settings_blocked: "Pengguna Diblokir",
+    settings_help_group: "BANTUAN & INFORMASI",
+    settings_help: "Pusat Bantuan",
+    settings_about: "Tentang STRANGER",
+    settings_privacy: "Kebijakan Privasi",
+    settings_terms: "Ketentuan Penggunaan",
+    settings_logout: "Keluar / Ganti ID",
+    settings_title: "Pengaturan",
+    settings_sfx_desc: "Ketuk, kirim, kembali, batal, hapus & reaksi",
+    settings_notif_desc: "Bunyi saat ada pesan & mention baru",
+    auth_display_name: "Nama Tampilan (maks 30 karakter)",
+    auth_id_ph: "mis. str-k9m4x2",
+    auth_name_ph: "Opsional, mis. Alex",
+    auth_pw_create_ph: "Buat kata sandi",
+    auth_bio_ph: "Catatan singkat tentang dirimu...",
+    story_reply_ph: "Balas cerita...",
+    auth_create_account: "Buat Akun",
+    global_loading: "Memuat pesan terbaru...",
+    prof_posts: "Postingan",
+    prof_no_posts: "Belum ada postingan",
+    prof_no_posts_desc: "Postingan teks, foto, dan videomu akan muncul di sini.",
+    prof_no_bio: "Belum ada bio.",
+    hub_your_story: "Ceritamu",
+    chat_type_ph: "Ketik pesan...",
+    chat_friend_fallback: "Teman",
+    fab_random: "Obrolan Acak",
+    fab_contacts: "Kontak",
+    search_title: "Cari Teman",
+    search_ph: "Masukkan ID teman (str-...)...",
+    search_hint: "Minta ID <strong>str-...</strong> temanmu dari tab Profil untuk mencari dan mengikuti mereka.",
+    contacts_filter_ph: "Cari kontak berdasarkan nama atau ID...",
+    contacts_new_group: "Grup Chat Baru",
+    contacts_new_group_desc: "Buat grup bersama teman-temanmu",
+    chat_group_tab: "Chat Grup",
+    chat_staff_tab: "Ruang Staf",
+    push_unsupported: "Tidak didukung di browser ini",
+    push_blocked: "Diblokir di pengaturan HP/browser",
+    push_active: "Notifikasi aktif saat aplikasi ditutup",
+    push_idle: "Terima notifikasi walau aplikasi ditutup",
+    auth_welcome_back: "Selamat datang kembali.",
+    auth_signin_sub: "Masuk dengan STRANGER ID dan kata sandimu.",
+    auth_pass_min: "Kata Sandi (min 6 karakter)",
+    auth_bio_label: "Bio (maks 140 karakter)",
+    hub_resume_chat: "Lanjutkan Chat Aktif",
+    hub_resume_desc: "Kembali ke obrolan 1-on-1 yang sedang berjalan",
+    global_topic_default: "Obrolan santai",
+    global_topic_desc_default: "Topik bebas dan santai di ruangan saat ini.",
+    match_title: "Mencari Teman Acak",
+    match_looking: "Sedang mencari...",
+    menu_clear_chat: "Hapus semua chat",
+    menu_block_user: "Blokir pengguna",
+    menu_group_info: "Info grup",
+    menu_report_user: "Laporkan pengguna",
+    menu_new_partner: "Cari teman baru",
+    menu_end_chat: "Akhiri obrolan",
+    menu_block: "Blokir",
+    menu_follow: "Ikuti",
+    menu_unfollow: "Berhenti ikuti",
+    chat_connected: "Terhubung",
+    chat_typing: "Lawan bicara sedang mengetik...",
+    chat_anon_banner: "OBROLAN ANONIM",
+    chat_replying: "Membalas pesan",
+    chat_photo_selected: "Foto dipilih",
+    chat_video_selected: "Video dipilih",
+    chat_recording: "Merekam",
+    chat_send_photo: "Kirim Foto",
+    chat_send_video: "Kirim Video",
+    chat_share_id: "Bagikan ID Saya",
+    group_removed_msg: "Kamu telah dikeluarkan dari grup ini.",
+    prof_message: "Pesan",
+    prof_other_no_posts_desc: "Postingan teks, foto, dan video dari pengguna ini akan muncul di sini.",
+    crop_title: "Atur Foto Profil",
+    crop_sub: "Geser atau cubit untuk memposisikan di dalam lingkaran",
+    crop_reset: "Reset",
+    crop_use: "Pakai Foto",
+    common_cancel: "Batal",
+    hub_follow_back: "Ikuti Balik",
+    hub_friend_chat: "Chat Teman",
+    time_yesterday: "Kemarin",
+    settings_account_title: "Akun",
+    settings_keyboard_title: "Pengaturan Keyboard",
+    push_unsupported_device: "Push tidak didukung di perangkat ini",
+    grp_edit: "Edit Grup",
+    grp_mod_perms: "Izin moderator",
+    grp_mod_perms_desc: "Izinkan moderator mengedit info, membisukan chat & mengatur batas",
+    grp_mute: "Bisukan grup",
+    grp_mute_desc: "Hanya Admin & Moderator yang dapat mengirim pesan",
+    grp_max_members: "Maksimal anggota",
+    grp_max_members_desc: "Batasi total anggota yang diizinkan di grup ini",
+    grp_slow_mode: "Mode lambat",
+    grp_slow_mode_desc: "Jeda antar pesan per anggota (Admin & Mod dikecualikan)",
+    grp_members: "Anggota",
+    grp_members_lower: "anggota",
+    grp_staff: "Staf",
+    grp_your_role: "Peran Kamu",
+    grp_info_title: "Info Grup",
+    settings_no_blocked: "Belum ada pengguna yang diblokir.",
+    settings_cur_pw: "Kata Sandi Saat Ini",
+    settings_new_pw: "Kata Sandi Baru (min 6 karakter)",
+    settings_set_pw: "Atur Kata Sandi (min 6 karakter)",
+    priv_everyone: "Semua orang",
+    priv_followers: "Pengikut saja",
+    priv_only_me: "Hanya saya",
+    msg_reply: "Balas",
+    msg_react: "Reaksi",
+    msg_del_title: "Hapus pesan",
+    msg_del_me: "Hapus untuk saya",
+    msg_del_everyone: "Hapus untuk semua",
+    notif_empty_title: "Belum ada notifikasi",
+    notif_empty_desc: "Permintaan ikuti dan pembaruan grup akan muncul di sini.",
+    menu_pin_chat: "Sematkan chat",
+    menu_unpin_chat: "Lepas sematan",
+    grp_leave: "Keluar grup",
+    grp_delete: "Hapus grup",
+    grp_create_title: "Buat Grup",
+    grp_limit_msg: "Kamu sudah punya grup. Setiap akun hanya bisa membuat 1 grup, namun kamu tetap bisa bergabung ke grup lain sebagai anggota.",
+    grp_only_admin_edit: "Hanya Admin yang dapat mengedit info grup.",
+    grp_mods_can_edit: "Moderator sekarang dapat mengedit info grup.",
+    settings_cur_pw_ph: "Masukkan kata sandi saat ini",
+    settings_min6_ph: "Minimal 6 karakter",
+    settings_save_pw: "Simpan Kata Sandi",
+    media_photo: "Foto",
+    media_voice: "SUARA",
+    media_24h: "24 jam",
+    common_you: "Kamu",
+    story_add: "+ Tambah Cerita",
+    story_delete: "Hapus Cerita"
+  }
+};
+
+function getAppLang() {
+  try {
+    const saved = localStorage.getItem(STRANGER_LANG_KEY);
+    if (saved === "id" || saved === "en") return saved;
+  } catch {}
+  return (navigator.language || "").toLowerCase().startsWith("id") ? "id" : "en";
+}
+
+function t(key) {
+  const lang = getAppLang();
+  return (STRANGER_I18N[lang] && STRANGER_I18N[lang][key]) || (STRANGER_I18N.en && STRANGER_I18N.en[key]) || key;
+}
+
+function applyAppLanguage(lang) {
+  const next = lang === "id" ? "id" : "en";
+  try {
+    document.documentElement.lang = next;
+  } catch {}
+  const dict = STRANGER_I18N[next] || STRANGER_I18N.en;
+
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n");
+    if (key && dict[key] !== undefined) el.textContent = dict[key];
+  });
+  document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-html");
+    if (key && dict[key] !== undefined) el.innerHTML = dict[key];
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-placeholder");
+    if (key && dict[key] !== undefined) el.setAttribute("placeholder", dict[key]);
+  });
+  document.querySelectorAll("[data-set-lang]").forEach((btn) => {
+    btn.classList.toggle("is-active", btn.getAttribute("data-set-lang") === next);
+  });
+
+  document.querySelectorAll(".story-tray-label").forEach((el, idx) => {
+    if (idx === 0) el.textContent = dict.hub_your_story;
+  });
+  const hubBio = $("hubBioText");
+  if (hubBio && (hubBio.textContent === "No bio yet." || hubBio.textContent === "Belum ada bio.")) {
+    hubBio.textContent = dict.prof_no_bio;
+  }
+
+  const topbarTitle = $("hubTopbarTitle");
+  if (topbarTitle && typeof activeHubTab === "string") {
+    if (activeHubTab === "chats") {
+      topbarTitle.textContent = activeFriendsScreenTab === "requests" ? dict.prof_followers : dict.nav_chats;
+    } else if (activeHubTab === "discover") {
+      topbarTitle.textContent = dict.nav_global;
+    } else if (activeHubTab === "profile") {
+      topbarTitle.textContent = dict.nav_profile;
+    }
+  }
+}
+
+function setAppLang(lang) {
+  const next = lang === "id" ? "id" : "en";
+  try {
+    localStorage.setItem(STRANGER_LANG_KEY, next);
+  } catch {}
+  applyAppLanguage(next);
+}
+
+// Bind static language toggle buttons (Welcome Screen) and apply initial language immediately
+document.querySelectorAll("#authScreen [data-set-lang]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const nextLang = btn.getAttribute("data-set-lang");
+    if (nextLang) setAppLang(nextLang);
+  });
+});
+applyAppLanguage(getAppLang());
