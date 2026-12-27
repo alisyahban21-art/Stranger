@@ -1,4 +1,4 @@
-const CACHE_NAME = "stranger-v1";
+const CACHE_NAME = "stranger-v2";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
@@ -51,5 +51,67 @@ self.addEventListener("fetch", (event) => {
         return response;
       })
       .catch(() => caches.match(request))
+  );
+});
+
+// ===== WEB PUSH NOTIFICATIONS =====
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "STRANGER",
+    body: "You have a new notification.",
+    tag: "stranger-general",
+    url: "./",
+    data: {}
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = {
+        ...payload,
+        ...parsed,
+        data: parsed.data || {}
+      };
+    } catch {
+      payload.body = event.data.text() || payload.body;
+    }
+  }
+
+  const options = {
+    body: payload.body,
+    icon: "./icon-192.png",
+    badge: "./icon-192.png",
+    tag: payload.tag || "stranger-general",
+    renotify: true,
+    vibrate: [120, 60, 120],
+    data: {
+      url: payload.url || "./",
+      ...payload.data
+    }
+  };
+
+  event.waitUntil(self.registration.showNotification(payload.title || "STRANGER", options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  const targetUrl = new URL(data.url || "./", self.location.origin).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.startsWith(self.location.origin) && "focus" in client) {
+          client.postMessage({
+            type: "STRANGER_PUSH_CLICK",
+            payload: data
+          });
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
   );
 });
