@@ -119,6 +119,17 @@ const BOREDOM_SEARCH_TIPS = [
   "Still searching for a match for you...",
   "Keep your privacy safe and enjoy the chat."
 ];
+const BOREDOM_SEARCH_TIPS_ID = [
+  "Mencari seseorang di luar sana...",
+  "Tips: siapkan pembuka obrolan yang seru!",
+  "Menghubungkan ke antrean obrolan acak...",
+  "Fakta seru: obrolan terbaik sering dimulai dari sapaan sederhana.",
+  "Masih mencarikan teman bicara untukmu...",
+  "Jaga privasimu dan selamat mengobrol."
+];
+function getSearchTips() {
+  return getAppLang() === "id" ? BOREDOM_SEARCH_TIPS_ID : BOREDOM_SEARCH_TIPS;
+}
 
 let currentProfile = null;
 let partnerProfile = null;
@@ -843,8 +854,8 @@ function connectUserInboxChannel() {
         }
       }
       showIncomingMessageToast({
-        title: payload.title || payload.groupName || "Group Update",
-        preview: payload.preview || "Tap to view",
+        title: payload.title || payload.groupName || (getAppLang() === "id" ? "Pembaruan Grup" : "Group Update"),
+        preview: payload.preview || (getAppLang() === "id" ? "Ketuk untuk lihat" : "Tap to view"),
         mode: "group",
         chatId: payload.chatId,
         senderId: payload.senderId
@@ -885,7 +896,7 @@ function connectUserInboxChannel() {
       } else {
         const grp = (friendsOverviewCache?.groups || []).find((g) => g.id === payload.chatId);
         if (grp) {
-          grp.lastMessage = `${payload.senderName || "Member"}: ${payload.preview || "New message"}`;
+          grp.lastMessage = `${payload.senderName || "Member"}: ${payload.preview || (getAppLang() === "id" ? "Pesan baru" : "New message")}`;
           grp.lastMessageAt = nowIso;
           grp.lastSenderId = payload.senderId;
           grp.unreadCount = (Number(grp.unreadCount) || 0) + 1;
@@ -899,7 +910,7 @@ function connectUserInboxChannel() {
     } else if (payload.mode === "friend") {
       const fr = (friendsOverviewCache?.friends || []).find((f) => f.conversationId === payload.chatId || f.id === payload.senderId);
       if (fr) {
-        fr.lastMessage = payload.preview || "New message";
+        fr.lastMessage = payload.preview || (getAppLang() === "id" ? "Pesan baru" : "New message");
         fr.lastMessageAt = nowIso;
         fr.lastSenderId = payload.senderId;
       }
@@ -916,7 +927,7 @@ function connectUserInboxChannel() {
       : senderDisplay;
     showIncomingMessageToast({
       title,
-      preview: payload.preview || "New message",
+      preview: payload.preview || (getAppLang() === "id" ? "Pesan baru" : "New message"),
       mode: payload.mode,
       chatId: payload.chatId,
       senderId: payload.senderId,
@@ -1004,7 +1015,7 @@ async function resumeRandomSearchIfNeeded() {
   if (saved.startedAt) {
     searchStartedAt = Number(saved.startedAt);
   }
-  setSearchStatusText("Looking for someone...");
+  setSearchStatusText((getAppLang() === "id" ? "Mencari seseorang..." : "Looking for someone..."));
   try {
     const res = await callFunction("check-match", { token });
     if (res?.matched && res?.conversationId) {
@@ -1187,8 +1198,8 @@ const EYE_OFF_ICON = '<svg class="btn-svg-icon" viewBox="0 0 24 24" aria-hidden=
 function setPasswordToggleIcon(btn, visible) {
   if (!btn) return;
   btn.innerHTML = visible ? EYE_OFF_ICON : EYE_OPEN_ICON;
-  btn.setAttribute("aria-label", visible ? "Hide password" : "Show password");
-  btn.title = visible ? "Hide password" : "Show password";
+  btn.setAttribute("aria-label", visible ? (getAppLang() === "id" ? "Sembunyikan kata sandi" : "Hide password") : (getAppLang() === "id" ? "Tampilkan kata sandi" : "Show password"));
+  btn.title = visible ? (getAppLang() === "id" ? "Sembunyikan kata sandi" : "Hide password") : (getAppLang() === "id" ? "Tampilkan kata sandi" : "Show password");
 }
 
 function bindPasswordVisibilityToggle(buttonId, inputId) {
@@ -1286,11 +1297,11 @@ async function openAvatarCropperModal(file) {
 
   const allowed = ["image/jpeg", "image/png", "image/webp"];
   if (!allowed.includes(file.type)) {
-    throw new Error("Profile photo must be JPG, PNG, or WebP.");
+    throw new Error(getAppLang() === "id" ? "Foto profil harus berformat JPG, PNG, atau WebP." : "Profile photo must be JPG, PNG, or WebP.");
   }
 
   if (file.size > 10 * 1024 * 1024) {
-    throw new Error("Profile photo size must be 10 MB or less.");
+    throw new Error(getAppLang() === "id" ? "Ukuran foto profil maksimal 10 MB." : "Profile photo size must be 10 MB or less.");
   }
 
   const bitmap = await createImageBitmap(file);
@@ -1304,13 +1315,13 @@ async function openAvatarCropperModal(file) {
 
   if (!modal || !canvas || !zoomInput || !applyBtn) {
     if (typeof bitmap.close === "function") bitmap.close();
-    throw new Error("Profile photo editor is unavailable.");
+    throw new Error(getAppLang() === "id" ? "Editor foto profil tidak tersedia." : "Profile photo editor is unavailable.");
   }
 
   const ctx = canvas.getContext("2d");
   if (!ctx) {
     if (typeof bitmap.close === "function") bitmap.close();
-    throw new Error("Failed to start photo editor.");
+    throw new Error(getAppLang() === "id" ? "Gagal membuka editor foto." : "Failed to start photo editor.");
   }
 
   const zoomValueEl = $("avatarCropZoomValue");
@@ -1524,7 +1535,7 @@ async function openAvatarCropperModal(file) {
         outCanvas.height = outSize;
         const outCtx = outCanvas.getContext("2d");
         if (!outCtx) {
-          throw new Error("Failed to process cropped photo.");
+          throw new Error(getAppLang() === "id" ? "Gagal memproses hasil potongan foto." : "Failed to process cropped photo.");
         }
 
         const drawW = bitmap.width * baseScale * zoom * ratio;
@@ -1539,7 +1550,7 @@ async function openAvatarCropperModal(file) {
           dataUrl = outCanvas.toDataURL("image/jpeg", 0.68);
         }
         if (dataUrl.length > 240000) {
-          throw new Error("Profile photo is still too large after compression. Please choose another image.");
+          throw new Error(getAppLang() === "id" ? "Ukuran foto profil masih terlalu besar setelah dikompres. Pilih gambar lain." : "Profile photo is still too large after compression. Please choose another image.");
         }
 
         cleanup();
@@ -1649,9 +1660,9 @@ function getEffectivePrivacyLevel(prof, privacyKey) {
 
 function formatGenderLabel(val) {
   const g = String(val || "").toLowerCase();
-  if (g === "male") return "Male";
-  if (g === "female") return "Female";
-  if (g === "other") return "Other";
+  if (g === "male") return getAppLang() === "id" ? "Laki-laki" : "Male";
+  if (g === "female") return getAppLang() === "id" ? "Perempuan" : "Female";
+  if (g === "other") return getAppLang() === "id" ? "Lainnya" : "Other";
   return "";
 }
 
@@ -2019,7 +2030,7 @@ function renderMessageTextWithClickableIds(container, rawText) {
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = hasAt ? "chat-id-chip is-mention" : "chat-id-chip";
-    chip.title = matchedId === currentProfile?.id ? "Copy your ID" : "View profile";
+    chip.title = matchedId === currentProfile?.id ? (getAppLang() === "id" ? "Salin ID-mu" : "Copy your ID") : (getAppLang() === "id" ? "Lihat profil" : "View profile");
     if (hasAt) {
       chip.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>`;
     } else {
@@ -2070,7 +2081,7 @@ bindShareMyIdAction();
 function resolveMessageSenderInfo(message) {
   if (activeChatMode === "random") {
     return {
-      name: message?.isMine ? "You" : "Stranger",
+      name: message?.isMine ? (getAppLang() === "id" ? "Kamu" : "You") : "Stranger",
       avatarUrl: null
     };
   }
@@ -2366,7 +2377,7 @@ async function loginWithProfileCredentials(rawId, rawPassword) {
   const password = String(rawPassword || "");
 
   if (!cleanId) {
-    setAuthStatus("Please enter your profile ID first.");
+    setAuthStatus((getAppLang() === "id" ? "Masukkan ID profilmu terlebih dahulu." : "Please enter your profile ID first."));
     return;
   }
 
@@ -2376,7 +2387,7 @@ async function loginWithProfileCredentials(rawId, rawPassword) {
   }
 
   if (!password) {
-    setAuthStatus("Please enter your account password first.");
+    setAuthStatus((getAppLang() === "id" ? "Masukkan kata sandi akunmu terlebih dahulu." : "Please enter your account password first."));
     $("loginPasswordInput")?.focus();
     return;
   }
@@ -2393,7 +2404,7 @@ async function loginWithProfileCredentials(rawId, rawPassword) {
       passwordLength: password.length
     });
     if (!res?.success || !res?.profile) {
-      throw new Error(res?.error || "Incorrect ID or password.");
+      throw new Error(res?.error || (getAppLang() === "id" ? "ID atau kata sandi salah." : "Incorrect ID or password."));
     }
     const profile = { ...res.profile, password_hash: inputHash };
 
@@ -2404,7 +2415,7 @@ async function loginWithProfileCredentials(rawId, rawPassword) {
       res.legacyActivated ? "Legacy account password set. You can change it anytime in Settings." : ""
     );
   } catch (err) {
-    setAuthStatus(err.message || "Log in failed.");
+    setAuthStatus(err.message || (getAppLang() === "id" ? "Gagal masuk." : "Log in failed."));
   } finally {
     if ($("loginSubmitBtn")) $("loginSubmitBtn").disabled = false;
   }
@@ -2442,7 +2453,7 @@ async function handleRegisterSubmit(event) {
       passwordHash
     });
     if (!res?.success || !res?.profile) {
-      throw new Error(res?.error || "Failed to register profile.");
+      throw new Error(res?.error || (getAppLang() === "id" ? "Gagal mendaftarkan profil." : "Failed to register profile."));
     }
     const data = { ...res.profile, password_hash: passwordHash };
 
@@ -2455,7 +2466,7 @@ async function handleRegisterSubmit(event) {
 
     await enterHubWithProfile(data);
   } catch (err) {
-    setAuthStatus(err.message || "Sign up failed.");
+    setAuthStatus(err.message || (getAppLang() === "id" ? "Gagal mendaftar." : "Sign up failed."));
   } finally {
     if ($("registerSubmitBtn")) $("registerSubmitBtn").disabled = false;
   }
@@ -2581,7 +2592,7 @@ async function openEditProfileModal() {
       await navigator.clipboard.writeText(currentProfile.id);
       if ($("settingsStatusText")) $("settingsStatusText").textContent = getAppLang() === "id" ? "ID disalin." : "ID copied to clipboard.";
     } catch {
-      if ($("settingsStatusText")) $("settingsStatusText").textContent = `Your ID: ${currentProfile.id}`;
+      if ($("settingsStatusText")) $("settingsStatusText").textContent = getAppLang() === "id" ? `ID Kamu: ${currentProfile.id}` : `Your ID: ${currentProfile.id}`;
     }
   });
 
@@ -2666,7 +2677,7 @@ async function openEditProfileModal() {
         syncAvatarMenuOpts();
       }
     } catch (err) {
-      if (errEl) errEl.textContent = err.message || "Failed to process photo.";
+      if (errEl) errEl.textContent = err.message || (getAppLang() === "id" ? "Gagal memproses foto." : "Failed to process photo.");
     }
   });
 
@@ -2676,7 +2687,7 @@ async function openEditProfileModal() {
     const nextBio = String($("editBioInput")?.value || "").trim().slice(0, 140);
 
     saveBtn.disabled = true;
-    if (errEl) errEl.textContent = "Saving changes...";
+    if (errEl) errEl.textContent = (getAppLang() === "id" ? "Menyimpan perubahan..." : "Saving changes...");
 
     try {
       await getAuthSession();
@@ -2695,7 +2706,7 @@ async function openEditProfileModal() {
         avatarUrl: updatePayload.avatar_url
       });
       if (!res?.success || !res?.profile) {
-        throw new Error(res?.error || "Failed to update profile.");
+        throw new Error(res?.error || (getAppLang() === "id" ? "Gagal memperbarui profil." : "Failed to update profile."));
       }
       const nextGender = String($("editGenderSelect")?.value || "");
       const bD = String($("editBirthDay")?.value || "").replace(/\D/g, "").slice(0, 2);
@@ -2710,7 +2721,7 @@ async function openEditProfileModal() {
         if (bD && bM && bY.length === 4 && dNum >= 1 && dNum <= 31 && mNum >= 1 && mNum <= 12 && yNum >= 1900 && yNum <= maxYear) {
           nextBirthday = `${bY}-${String(mNum).padStart(2, "0")}-${String(dNum).padStart(2, "0")}`;
         } else {
-          throw new Error("Please enter a valid birthday (DD / MM / YYYY).");
+          throw new Error(getAppLang() === "id" ? "Masukkan tanggal lahir yang valid (HH / BB / TTTT)." : "Please enter a valid birthday (DD / MM / YYYY).");
         }
       }
       await syncProfilePrivacyToServer({ gender: nextGender, birthday: nextBirthday });
@@ -2726,7 +2737,7 @@ async function openEditProfileModal() {
       broadcastMyProfile({ requestReply: false });
       closeModal(data);
     } catch (err) {
-      if (errEl) errEl.textContent = err.message || "Failed to save profile.";
+      if (errEl) errEl.textContent = err.message || (getAppLang() === "id" ? "Gagal menyimpan profil." : "Failed to save profile.");
       saveBtn.disabled = false;
     }
   });
@@ -2767,7 +2778,7 @@ async function openSettingsModal(initialView = "main") {
           <strong>${escapeHtmlText(u.name || "Stranger")}</strong>
           <code>${escapeHtmlText(u.id)}</code>
         </div>
-        <button type="button" class="unblock-user-btn" data-unblock-id="${escapeHtmlAttr(u.id)}">Unblock</button>
+        <button type="button" class="unblock-user-btn" data-unblock-id="${escapeHtmlAttr(u.id)}">${getAppLang() === "id" ? "Buka Blokir" : "Unblock"}</button>
       </div>
     `).join("");
   };
@@ -3035,11 +3046,11 @@ async function openSettingsModal(initialView = "main") {
           ${renderSubHeader("Profile Privacy")}
           <div class="settings-group-card">
             <div class="settings-group-row">
-              <span class="settings-row-left"><span>Profile Photo</span></span>
+              <span class="settings-row-left"><span>${getAppLang() === "id" ? "Foto Profil" : "Profile Photo"}</span></span>
               <select class="privacy-setting-select" data-privacy-field="privacy_avatar">${mkOpts(pAvatar)}</select>
             </div>
             <div class="settings-group-row">
-              <span class="settings-row-left"><span>Profile ID</span></span>
+              <span class="settings-row-left"><span>${getAppLang() === "id" ? "ID Profil" : "Profile ID"}</span></span>
               <select class="privacy-setting-select" data-privacy-field="privacy_id">${mkOpts(pId)}</select>
             </div>
             <div class="settings-group-row">
@@ -3060,7 +3071,7 @@ async function openSettingsModal(initialView = "main") {
           const field = sel.getAttribute("data-privacy-field");
           if (!field) return;
           const statusEl = $("privacySyncStatus");
-          if (statusEl) statusEl.textContent = "Saving...";
+          if (statusEl) statusEl.textContent = (getAppLang() === "id" ? "Menyimpan..." : "Saving...");
           const ok = await syncProfilePrivacyToServer({ [field]: sel.value });
           if (statusEl) {
             statusEl.textContent = ok
@@ -3080,9 +3091,9 @@ async function openSettingsModal(initialView = "main") {
       $("settingsCopyIdBtn")?.addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText(currentProfile.id);
-          if ($("settingsStatusText")) $("settingsStatusText").textContent = "ID copied to clipboard.";
+          if ($("settingsStatusText")) $("settingsStatusText").textContent = (getAppLang() === "id" ? "ID disalin." : "ID copied to clipboard.");
         } catch {
-          if ($("settingsStatusText")) $("settingsStatusText").textContent = `Your ID: ${currentProfile.id}`;
+          if ($("settingsStatusText")) $("settingsStatusText").textContent = getAppLang() === "id" ? `ID Kamu: ${currentProfile.id}` : `Your ID: ${currentProfile.id}`;
         }
       });
 
@@ -3103,19 +3114,19 @@ async function openSettingsModal(initialView = "main") {
         const hintEl = $("settingsPushHint");
         const wantEnable = Boolean(input.checked);
         input.disabled = true;
-        if (hintEl) hintEl.textContent = wantEnable ? "Enabling..." : "Disabling...";
+        if (hintEl) hintEl.textContent = wantEnable ? (getAppLang() === "id" ? "Mengaktifkan..." : "Enabling...") : (getAppLang() === "id" ? "Menonaktifkan..." : "Disabling...");
         try {
           if (wantEnable) {
             await enablePushNotifications();
-            if (hintEl) hintEl.textContent = "Alerts active when app is closed";
+            if (hintEl) hintEl.textContent = (getAppLang() === "id" ? "Notifikasi aktif saat aplikasi ditutup" : "Alerts active when app is closed");
             callFriendsApi("send_test_push", {}).catch(() => {});
           } else {
             await disablePushNotifications();
-            if (hintEl) hintEl.textContent = "Get alerts even when app is closed";
+            if (hintEl) hintEl.textContent = (getAppLang() === "id" ? "Terima notifikasi walau aplikasi ditutup" : "Get alerts even when app is closed");
           }
         } catch (err) {
           input.checked = !wantEnable;
-          if (hintEl) hintEl.textContent = err?.message || "Could not update notifications";
+          if (hintEl) hintEl.textContent = err?.message || (getAppLang() === "id" ? "Tidak dapat memperbarui notifikasi" : "Could not update notifications");
         } finally {
           input.disabled = false;
         }
@@ -3158,13 +3169,13 @@ async function openSettingsModal(initialView = "main") {
           return;
         }
         if (Boolean(currentProfile.password_hash) && !currentPassInput) {
-          if (statusEl) statusEl.textContent = "Please enter your current password first.";
+          if (statusEl) statusEl.textContent = (getAppLang() === "id" ? "Masukkan kata sandi saat ini terlebih dahulu." : "Please enter your current password first.");
           $("settingsCurrentPasswordInput")?.focus();
           return;
         }
 
         savePassBtn.disabled = true;
-        if (statusEl) statusEl.textContent = "Saving password...";
+        if (statusEl) statusEl.textContent = (getAppLang() === "id" ? "Menyimpan kata sandi..." : "Saving password...");
 
         try {
           await getAuthSession();
@@ -3178,15 +3189,15 @@ async function openSettingsModal(initialView = "main") {
             newPasswordHash: newHash
           });
           if (!res?.success || !res?.profile) {
-            throw new Error(res?.error || "Failed to update password.");
+            throw new Error(res?.error || (getAppLang() === "id" ? "Gagal memperbarui kata sandi." : "Failed to update password."));
           }
           currentProfile = { ...res.profile, password_hash: newHash };
           setActiveProfileHashStorage(newHash);
           if ($("settingsCurrentPasswordInput")) $("settingsCurrentPasswordInput").value = "";
           if ($("settingsNewPasswordInput")) $("settingsNewPasswordInput").value = "";
-          if (statusEl) statusEl.textContent = "Password updated successfully.";
+          if (statusEl) statusEl.textContent = (getAppLang() === "id" ? "Kata sandi berhasil diperbarui." : "Password updated successfully.");
         } catch (err) {
-          if (statusEl) statusEl.textContent = err.message || "Failed to update password.";
+          if (statusEl) statusEl.textContent = err.message || (getAppLang() === "id" ? "Gagal memperbarui kata sandi." : "Failed to update password.");
         } finally {
           savePassBtn.disabled = false;
         }
@@ -3209,13 +3220,13 @@ async function openSettingsModal(initialView = "main") {
         draftKeyboardMode = "default";
         setKeyboardPreference("default");
         syncKb();
-        if (statusEl) statusEl.textContent = "Default Keyboard selected.";
+        if (statusEl) statusEl.textContent = (getAppLang() === "id" ? "Keyboard Bawaan dipilih." : "Default Keyboard selected.");
       });
       strangerKbBtn?.addEventListener("click", () => {
         draftKeyboardMode = "stranger";
         setKeyboardPreference("stranger");
         syncKb();
-        if (statusEl) statusEl.textContent = "STRANGER Keyboard selected.";
+        if (statusEl) statusEl.textContent = (getAppLang() === "id" ? "Keyboard STRANGER dipilih." : "STRANGER Keyboard selected.");
       });
     } else if (view === "blocked") {
       $("modalBody").innerHTML = renderBlockedHtml();
@@ -3226,7 +3237,7 @@ async function openSettingsModal(initialView = "main") {
         if (!btn) return;
         unblockUser(btn.getAttribute("data-unblock-id"));
         blockedListEl.innerHTML = renderBlockedListHtml();
-        if (statusEl) statusEl.textContent = "User unblocked.";
+        if (statusEl) statusEl.textContent = (getAppLang() === "id" ? "Blokir pengguna dibuka." : "User unblocked.");
       });
     } else {
       $("modalBody").innerHTML = renderInfoHtml(view, titlesMap[view] || "Information");
@@ -3239,7 +3250,7 @@ async function openSettingsModal(initialView = "main") {
   const closeBtn = document.createElement("button");
   closeBtn.type = "button";
   closeBtn.className = "modal-action-btn primary";
-  closeBtn.textContent = "Close";
+  closeBtn.textContent = getAppLang() === "id" ? "Tutup" : "Close";
   closeBtn.addEventListener("click", () => closeModal(null));
   $("modalActions").appendChild(closeBtn);
 
@@ -3337,7 +3348,7 @@ async function restoreSessionOnLoad() {
       passwordHash: savedHash
     });
     if (!res?.success || !res?.profile) {
-      throw new Error("Session expired");
+      throw new Error(getAppLang() === "id" ? "Sesi berakhir" : "Session expired");
     }
     const profile = { ...res.profile, password_hash: savedHash };
     if (profile.is_banned || profile.moderation_status === "banned") {
@@ -3414,9 +3425,9 @@ const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const SUPABASE_MEDIA_BUCKET = "stranger-media";
 
 async function uploadVideoToStorage(file, folder = "videos") {
-  if (!file) throw new Error("No video selected.");
+  if (!file) throw new Error(getAppLang() === "id" ? "Belum ada video dipilih." : "No video selected.");
   if (file.size > MAX_VIDEO_BYTES) {
-    throw new Error("Video size must be 50 MB or less.");
+    throw new Error(getAppLang() === "id" ? "Ukuran video maksimal 50 MB." : "Video size must be 50 MB or less.");
   }
   const safeName = String(file.name || "video.mp4");
   const extMatch = safeName.match(/\.([a-zA-Z0-9]{2,5})$/);
@@ -3439,12 +3450,12 @@ async function uploadVideoToStorage(file, folder = "videos") {
     if (file.size <= 3.5 * 1024 * 1024 && (msg.includes("bucket") || msg.includes("not found") || msg.includes("row-level") || msg.includes("policy"))) {
       return await blobToDataUrl(file);
     }
-    throw new Error(`Storage upload failed (${error.message || "unknown error"}). Make sure public bucket "${SUPABASE_MEDIA_BUCKET}" exists with upload policy.`);
+    throw new Error(getAppLang() === "id" ? `Unggah penyimpanan gagal (${error.message || "kesalahan tidak diketahui"}). Pastikan bucket publik "${SUPABASE_MEDIA_BUCKET}" tersedia.` : `Storage upload failed (${error.message || "unknown error"}). Make sure public bucket "${SUPABASE_MEDIA_BUCKET}" exists with upload policy.`);
   }
 
   const { data } = supabase.storage.from(SUPABASE_MEDIA_BUCKET).getPublicUrl(objectPath);
   if (!data?.publicUrl) {
-    throw new Error("Could not generate public video URL.");
+    throw new Error(getAppLang() === "id" ? "Tidak dapat membuat tautan video." : "Could not generate public video URL.");
   }
   return data.publicUrl;
 }
@@ -3639,7 +3650,7 @@ function findBlockedContactOrLinkViolation(text) {
     .replace(/\s*(?:\[at\]|\(at\))\s*/gi, "@");
 
   if (/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(normalizedDots)) {
-    return "Email addresses are not allowed in chat.";
+    return getAppLang() === "id" ? "Alamat email tidak diizinkan dalam obrolan." : "Email addresses are not allowed in chat.";
   }
   if (/(https?:\/\/|www\.|t\.me\/|wa\.me\/|bit\.ly\/|instagram\.com\/|tiktok\.com\/|youtu\.be\/|youtube\.com\/)/i.test(normalizedDots) ||
       /\b[a-z0-9-]+\.(com|net|org|id|co\.id|io|me|ly|gg|xyz|tv|app|info|biz|site|online|link|tk|ml)\b/i.test(normalizedDots) ||
@@ -3649,7 +3660,7 @@ function findBlockedContactOrLinkViolation(text) {
 
   const digitRuns = raw.match(/(?:\+?\d[\s().\-_/•·*]*){8,}/g);
   if (digitRuns && digitRuns.some((seg) => seg.replace(/\D/g, "").length >= 8)) {
-    return "Phone numbers are not allowed in chat.";
+    return getAppLang() === "id" ? "Nomor telepon tidak diizinkan dalam obrolan." : "Phone numbers are not allowed in chat.";
   }
 
   const wordMap = {
@@ -3674,7 +3685,7 @@ function findBlockedContactOrLinkViolation(text) {
       .replace(/(?<=\d)[\s.,\-_/•·*]+(?=\d)/g, "");
     const spelledRuns = collapsed.match(/\d{8,}/g);
     if (spelledRuns && spelledRuns.length > 0) {
-      return "Phone numbers are not allowed in chat.";
+      return getAppLang() === "id" ? "Nomor telepon tidak diizinkan dalam obrolan." : "Phone numbers are not allowed in chat.";
     }
   }
   return null;
@@ -3719,7 +3730,7 @@ function getReplyDisplayText(reply) {
     const parsed = parseVoiceContent(reply.content);
     return parsed.duration > 0
       ? `Voice note · ${formatVoiceDuration(parsed.duration)}`
-      : "Voice note";
+      : (getAppLang() === "id" ? "Pesan suara" : "Voice note");
   }
   const sr = parseStoryReplyPayload(reply.content);
   if (sr) {
@@ -3779,7 +3790,7 @@ function updateGroupSlowModeButtonTick() {
     sendBtn.appendChild(lbl);
   }
   lbl.textContent = formatSlowModeBtnLabel(remSec);
-  sendBtn.setAttribute("aria-label", `Slow mode: wait ${remSec} seconds`);
+  sendBtn.setAttribute("aria-label", getAppLang() === "id" ? `Mode lambat: tunggu ${remSec} detik` : `Slow mode: wait ${remSec} seconds`);
 }
 
 function startGroupSlowModeCountdown(seconds, groupId) {
@@ -3819,7 +3830,7 @@ function syncSendButtonMode() {
   sendBtn.classList.toggle("is-mic", showMic);
   sendBtn.setAttribute(
     "aria-label",
-    showMic ? "Record voice note" : "Send message"
+    showMic ? (getAppLang() === "id" ? "Rekam pesan suara" : "Record voice note") : (getAppLang() === "id" ? "Kirim pesan" : "Send message")
   );
 }
 
@@ -3979,7 +3990,7 @@ async function startVoiceRecording() {
       : new MediaRecorder(voiceStream);
   } catch {
     cleanupVoiceStream();
-    setChatNotice("Failed to start voice recorder.", 4000);
+    setChatNotice((getAppLang() === "id" ? "Gagal memulai perekam suara." : "Failed to start voice recorder."), 4000);
     return;
   }
 
@@ -4037,7 +4048,7 @@ function blobToDataUrl(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("Failed to read audio file."));
+    reader.onerror = () => reject(new Error((getAppLang() === "id" ? "Gagal membaca file audio." : "Failed to read audio file.")));
     reader.readAsDataURL(blob);
   });
 }
@@ -4117,7 +4128,7 @@ async function sendGlobalVoiceNote(blob, durationSeconds) {
     }
 
     if (!sentViaDb && !sentViaRealtime) {
-      throw new Error("Voice note is too large for live broadcast without DB.");
+      throw new Error((getAppLang() === "id" ? "Ukuran pesan suara terlalu besar." : "Voice note is too large for live broadcast without DB."));
     }
 
     recordMyGlobalMessageId(msgId);
@@ -4129,7 +4140,7 @@ async function sendGlobalVoiceNote(blob, durationSeconds) {
     });
     clearChatNotice();
   } catch (err) {
-    setChatNotice(err.message || "Failed to send voice note.", 4000);
+    setChatNotice(err.message || (getAppLang() === "id" ? "Gagal mengirim pesan suara." : "Failed to send voice note."), 4000);
   } finally {
     sendingVoice = false;
   }
@@ -4195,17 +4206,17 @@ async function sendVoiceNote(blob, durationSeconds) {
     try {
       result = await response.json();
     } catch {
-      throw new Error("Invalid server response.");
+      throw new Error(getAppLang() === "id" ? "Respons server tidak valid." : "Invalid server response.");
     }
 
     if (!response.ok || result.success === false) {
       throw new Error(
-        result.error || result.message || "Failed to send voice note."
+        result.error || result.message || (getAppLang() === "id" ? "Gagal mengirim pesan suara." : "Failed to send voice note.")
       );
     }
 
     if (!result.message) {
-      throw new Error("Server did not return voice note data.");
+      throw new Error(getAppLang() === "id" ? "Server tidak mengembalikan data pesan suara." : "Server did not return voice note data.");
     }
 
     if (conversationId !== currentConversation) {
@@ -4492,7 +4503,7 @@ function renderVoiceMessageCard(message) {
     }
 
     if (!result.success || !result.voiceUrl) {
-      throw new Error(result.message || "Unable to load voice note.");
+      throw new Error(result.message || (getAppLang() === "id" ? "Tidak dapat memuat pesan suara." : "Unable to load voice note."));
     }
 
     if (
@@ -4528,7 +4539,7 @@ function renderVoiceMessageCard(message) {
     isLoadingUrl = true;
     playBtn.disabled = true;
     const prevText = timeLabel.textContent;
-    timeLabel.textContent = "Loading...";
+    timeLabel.textContent = (getAppLang() === "id" ? "Memuat..." : "Loading...");
     setBarPercent(0);
 
     try {
@@ -4569,9 +4580,9 @@ function renderVoiceMessageCard(message) {
       stopLoop();
       setPlayingState(false);
       card.classList.add("is-error");
-      timeLabel.textContent = "Load failed";
+      timeLabel.textContent = (getAppLang() === "id" ? "Gagal memuat" : "Load failed");
       setChatNotice(
-        "Unable to play voice note: " + (error.message || "An error occurred."),
+        "Unable to play voice note: " + (error.message || (getAppLang() === "id" ? "Terjadi kesalahan." : "An error occurred.")),
         4000
       );
     } finally {
@@ -4676,7 +4687,7 @@ function renderVoiceMessageCard(message) {
     signedUrlExpiresAt = 0;
     setPlayingState(false);
     card.classList.add("is-error");
-    timeLabel.textContent = "Load failed";
+    timeLabel.textContent = (getAppLang() === "id" ? "Gagal memuat" : "Load failed");
   });
 
   return card;
@@ -5364,15 +5375,15 @@ function startSearchTimers() {
   };
 
   if ($("searchTipText")) {
-    $("searchTipText").textContent = BOREDOM_SEARCH_TIPS[0];
+    $("searchTipText").textContent = getSearchTips()[0];
   }
   updateElapsed();
 
   searchElapsedInterval = setInterval(updateElapsed, 1000);
   searchTipInterval = setInterval(() => {
-    tipIndex = (tipIndex + 1) % BOREDOM_SEARCH_TIPS.length;
+    tipIndex = (tipIndex + 1) % getSearchTips().length;
     if ($("searchTipText") && searching) {
-      $("searchTipText").textContent = BOREDOM_SEARCH_TIPS[tipIndex];
+      $("searchTipText").textContent = getSearchTips()[tipIndex];
     }
   }, 3600);
 }
@@ -5392,7 +5403,7 @@ function syncMatchOverlayAvatars() {
   if (badge) badge.textContent = "???";
 
   const titleEl = $("randomMatchTitle");
-  if (titleEl) titleEl.textContent = "Finding a Stranger";
+  if (titleEl) titleEl.textContent = (getAppLang() === "id" ? "Mencari Teman Acak" : "Finding a Stranger");
 
   const pImg = $("matchPartnerAvatarImg");
   const pFallback = $("matchPartnerAvatarFallback");
@@ -5577,9 +5588,9 @@ async function playMatchRevealAndOpen(payload) {
     if (badge) badge.textContent = "Stranger";
 
     const titleEl = $("randomMatchTitle");
-    if (titleEl) titleEl.textContent = "Stranger Found!";
+    if (titleEl) titleEl.textContent = (getAppLang() === "id" ? "Teman Ditemukan!" : "Stranger Found!");
 
-    setSearchStatusText("Connected! Starting chat...");
+    setSearchStatusText((getAppLang() === "id" ? "Terhubung! Memulai obrolan..." : "Connected! Starting chat..."));
 
     const pImg = $("matchPartnerAvatarImg");
     const pFallback = $("matchPartnerAvatarFallback");
@@ -5830,7 +5841,9 @@ function closeModal(value = null, options = {}) {
 
   $("appModal").hidden = true;
   if (wasOpen) {
-    if (options?.skipPopHistory) {
+    if (options?.keepSentinel) {
+      // Keep "appModal" aligned with the underlying browser history entry for returning via Back
+    } else if (options?.skipPopHistory) {
       const idx = strangerNavStack.lastIndexOf("appModal");
       if (idx !== -1) strangerNavStack.splice(idx, 1);
     } else {
@@ -5854,7 +5867,7 @@ function closeModal(value = null, options = {}) {
   }
 }
 
-const FULLPAGE_MODAL_PATTERN = /^(settings|pengaturan|group info|info grup|profile|profil|edit profile|edit profil|edit group|edit grup|account|akun|blocked users|pengguna diblokir|add friends|tambah teman|kick requests|rejoin requests|help center|pusat bantuan|privacy policy|kebijakan privasi|terms of use|ketentuan penggunaan|about stranger|tentang stranger|followers|pengikut|following|mengikuti|new group|grup baru)/i;
+const FULLPAGE_MODAL_PATTERN = /^(settings|pengaturan|group info|info grup|profile|profil|edit profile|edit profil|edit group|edit grup|account|akun|blocked users|pengguna diblokir|add friends|tambah teman|kick requests|rejoin requests|help center|pusat bantuan|privacy policy|kebijakan privasi|terms of use|ketentuan penggunaan|about stranger|tentang stranger|followers|pengikut|following|mengikuti|new group|grup baru|blocked words filter|filter kata terlarang)/i;
 
 
 const MODAL_ID_EXACT = {
@@ -5889,6 +5902,8 @@ const MODAL_ID_EXACT = {
   "Save": "Simpan",
   "Remove": "Hapus",
   "Remove Member": "Keluarkan Anggota",
+  "Make Moderator": "Jadikan Moderator",
+  "Remove Moderator": "Hapus Moderator",
   "Pin Chat": "Sematkan Chat",
   "Unpin Chat": "Lepas Sematan",
   "Pin to Top": "Sematkan ke Atas",
@@ -6266,12 +6281,350 @@ function detectGlobalRoomTopic(rows) {
 
 function formatGlobalPreviewSnippet(row) {
   const mType = String(row?.message_type || "text").toLowerCase();
-  if (mType === "image" || mType === "photo") return "Sent a photo";
-  if (mType === "video") return "Sent a video";
-  if (mType === "voice" || mType === "audio") return "Sent a voice message";
+  if (mType === "image" || mType === "photo") return getAppLang() === "id" ? "Mengirim foto" : "Sent a photo";
+  if (mType === "video") return getAppLang() === "id" ? "Mengirim video" : "Sent a video";
+  if (mType === "voice" || mType === "audio") return getAppLang() === "id" ? "Mengirim pesan suara" : "Sent a voice message";
   const raw = String(row?.content || "").replace(/\s+/g, " ").trim();
-  if (!raw) return "Sent a message";
+  if (!raw) return getAppLang() === "id" ? "Mengirim pesan" : "Sent a message";
   return raw.length > 56 ? `${raw.slice(0, 56)}…` : raw;
+}
+
+let globalPromotedMessagesCache = [];
+let globalPromotedLoading = false;
+let globalDiscoverRowsCache = [];
+let globalPromotedExpandedId = null;
+
+function getRepliesForPromotedMessage(messageId) {
+  const targetId = String(messageId || "").trim();
+  if (!targetId) return [];
+  const pool = Array.isArray(globalDiscoverRowsCache) && globalDiscoverRowsCache.length > 0
+    ? globalDiscoverRowsCache
+    : (typeof loadGlobalLocalCache === "function" ? loadGlobalLocalCache() : []);
+  return pool.filter((row) => {
+    if (!row || !row.id) return false;
+    const replyId = String(row.reply_to_id || row.reply?.id || "").trim();
+    return replyId && replyId === targetId;
+  });
+}
+
+async function fetchGlobalRepliesSnapshot() {
+  try {
+    if (globalEdgeAvailable !== false) {
+      const res = await callFunction("global-chat", { action: "list", limit: 80 });
+      if (res && Array.isArray(res.messages)) {
+        globalDiscoverRowsCache = res.messages;
+        return;
+      }
+    }
+  } catch {}
+  try {
+    if (globalDbAvailable !== false) {
+      const { data, error } = await supabase
+        .from(GLOBAL_MESSAGES_TABLE)
+        .select("id, sender_id, sender_name, sender_avatar, message_type, content, reply_to_id, created_at")
+        .order("created_at", { ascending: false })
+        .limit(80);
+      if (!error && Array.isArray(data)) {
+        globalDiscoverRowsCache = data.reverse();
+      }
+    }
+  } catch {}
+}
+
+function formatPromotedTimeLabel(isoStr) {
+  const isId = getAppLang() === "id";
+  if (!isoStr) return "";
+  const diffMs = Date.now() - new Date(isoStr).getTime();
+  if (!Number.isFinite(diffMs) || diffMs < 0) return isId ? "Baru saja" : "Just now";
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return isId ? "Baru saja" : "Just now";
+  if (mins < 60) return isId ? `${mins} mnt` : `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  return isId ? `${hrs} jam` : `${hrs}h`;
+}
+
+function isGlobalMessagePromoted(messageId) {
+  if (!messageId) return false;
+  return globalPromotedMessagesCache.some((it) => String(it.message_id) === String(messageId));
+}
+
+function renderGlobalPromotedMessages() {
+  const listEl = $("globalPromotedList");
+  const countEl = $("globalPromotedCount");
+  if (!listEl) return;
+
+  const nowMs = Date.now();
+  const active = (Array.isArray(globalPromotedMessagesCache) ? globalPromotedMessagesCache : []).filter((it) => {
+    const expMs = new Date(it.expires_at || 0).getTime();
+    return Number.isFinite(expMs) && expMs > nowMs && it.message_id && it.message_text;
+  });
+
+  if (countEl) {
+    if (active.length > 0) {
+      countEl.textContent = String(active.length);
+      countEl.hidden = false;
+    } else {
+      countEl.hidden = true;
+    }
+  }
+
+  if (active.length === 0) {
+    listEl.innerHTML = `<div class="global-promoted-empty">${escapeHtmlText(t("global_promoted_empty"))}</div>`;
+    return;
+  }
+
+  const myId = String(currentProfile?.id || "");
+  const mineItems = active.filter((it) => myId && String(it.user_id) === myId);
+  const otherItems = active.filter((it) => !myId || String(it.user_id) !== myId);
+
+  const buildPromoCard = (item, isMine) => {
+    const card = document.createElement("div");
+    card.className = `global-promoted-card${isMine ? " is-mine" : ""}`;
+    card.setAttribute("role", "button");
+    card.tabIndex = 0;
+
+    const avatar = document.createElement("div");
+    avatar.className = "global-promoted-avatar";
+    if (item.author_avatar) {
+      const img = document.createElement("img");
+      img.src = item.author_avatar;
+      img.alt = item.author_name || "Member";
+      img.loading = "lazy";
+      avatar.appendChild(img);
+    } else {
+      avatar.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c0-3.5 3.1-5.8 7-5.8s7 2.3 7 5.8"/></svg>';
+    }
+
+    const body = document.createElement("div");
+    body.className = "global-promoted-body";
+
+    const meta = document.createElement("div");
+    meta.className = "global-promoted-meta";
+    const author = document.createElement("span");
+    author.className = "global-promoted-author";
+    author.textContent = item.author_name || "Member";
+    const time = document.createElement("span");
+    time.className = "global-promoted-time";
+    time.textContent = formatPromotedTimeLabel(item.created_at);
+    meta.append(author, time);
+
+    const text = document.createElement("div");
+    text.className = "global-promoted-text";
+    text.textContent = item.message_text || "";
+
+    const footer = document.createElement("div");
+    footer.className = "global-promoted-footer";
+
+    if (isMine) {
+      const replies = getRepliesForPromotedMessage(item.message_id);
+      const isExpanded = String(globalPromotedExpandedId || "") === String(item.message_id);
+
+      const repliesBtn = document.createElement("button");
+      repliesBtn.type = "button";
+      repliesBtn.className = "global-promoted-replies-btn";
+      const labelBase = isExpanded ? t("global_promoted_hide_replies") : t("global_promoted_view_replies");
+      const countSuffix = replies.length > 0 ? ` (${replies.length})` : "";
+      repliesBtn.textContent = `${labelBase}${countSuffix} ${isExpanded ? "▴" : "▾"}`;
+      repliesBtn.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        if (String(globalPromotedExpandedId || "") === String(item.message_id)) {
+          globalPromotedExpandedId = null;
+          renderGlobalPromotedMessages();
+          return;
+        }
+        globalPromotedExpandedId = item.message_id;
+        renderGlobalPromotedMessages();
+        await fetchGlobalRepliesSnapshot();
+        if (String(globalPromotedExpandedId || "") === String(item.message_id)) {
+          renderGlobalPromotedMessages();
+        }
+      });
+      footer.appendChild(repliesBtn);
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "global-promoted-remove-btn";
+      removeBtn.textContent = t("global_promoted_remove_btn");
+      removeBtn.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        removeBtn.disabled = true;
+        try {
+          const res = await callFriendsApi("unpromote_global_message", { messageId: item.message_id });
+          if (!res?.success) throw new Error(res?.error || "Failed");
+          globalPromotedMessagesCache = globalPromotedMessagesCache.filter(
+            (x) => String(x.message_id) !== String(item.message_id)
+          );
+          if (String(globalPromotedExpandedId || "") === String(item.message_id)) {
+            globalPromotedExpandedId = null;
+          }
+          renderGlobalPromotedMessages();
+        } catch (err) {
+          removeBtn.disabled = false;
+          setChatNotice(
+            err?.message || (getAppLang() === "id" ? "Gagal menghapus promosi." : "Failed to remove promotion."),
+            3000
+          );
+        }
+      });
+      footer.appendChild(removeBtn);
+
+      body.append(meta, text, footer);
+
+      if (isExpanded) {
+        const wrap = document.createElement("div");
+        wrap.className = "global-promoted-replies-wrap";
+        wrap.addEventListener("click", (ev) => ev.stopPropagation());
+
+        if (replies.length === 0) {
+          const emptyEl = document.createElement("div");
+          emptyEl.className = "global-promoted-reply-empty";
+          emptyEl.textContent = t("global_promoted_no_replies");
+          wrap.appendChild(emptyEl);
+        } else {
+          for (const rep of replies) {
+            const repBtn = document.createElement("button");
+            repBtn.type = "button";
+            repBtn.className = "global-promoted-reply-item";
+
+            const rAvatar = document.createElement("div");
+            rAvatar.className = "global-promoted-reply-avatar";
+            if (rep.sender_avatar) {
+              const img = document.createElement("img");
+              img.src = rep.sender_avatar;
+              img.alt = rep.sender_name || "Member";
+              img.loading = "lazy";
+              rAvatar.appendChild(img);
+            } else {
+              rAvatar.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c0-3.5 3.1-5.8 7-5.8s7 2.3 7 5.8"/></svg>';
+            }
+
+            const rBody = document.createElement("div");
+            rBody.className = "global-promoted-reply-body";
+
+            const rTop = document.createElement("div");
+            rTop.className = "global-promoted-reply-top";
+            const rName = document.createElement("span");
+            rName.className = "global-promoted-reply-name";
+            rName.textContent = rep.sender_name || "Member";
+            const rTime = document.createElement("span");
+            rTime.className = "global-promoted-reply-time";
+            rTime.textContent = formatPromotedTimeLabel(rep.created_at);
+            rTop.append(rName, rTime);
+
+            const rText = document.createElement("div");
+            rText.className = "global-promoted-reply-text";
+            rText.textContent = String(rep.content || rep.text || "").trim() || (getAppLang() === "id" ? "Media" : "Media");
+
+            rBody.append(rTop, rText);
+            repBtn.append(rAvatar, rBody);
+            repBtn.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              openGlobalChat(rep.id);
+            });
+            wrap.appendChild(repBtn);
+          }
+        }
+        body.appendChild(wrap);
+      }
+    } else {
+      const cta = document.createElement("span");
+      cta.className = "global-promoted-cta";
+      cta.textContent = `${t("global_promoted_jump")} →`;
+      footer.appendChild(cta);
+      body.append(meta, text, footer);
+    }
+    card.append(avatar, body);
+    const openJump = () => openGlobalChat(item.message_id);
+    card.addEventListener("click", openJump);
+    card.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        openJump();
+      }
+    });
+    return card;
+  };
+
+  listEl.innerHTML = "";
+
+  if (mineItems.length > 0) {
+    const mineLabel = document.createElement("div");
+    mineLabel.className = "global-promoted-group-label";
+    mineLabel.textContent = t("global_promoted_mine");
+    listEl.appendChild(mineLabel);
+    for (const item of mineItems) {
+      listEl.appendChild(buildPromoCard(item, true));
+    }
+  }
+
+  if (mineItems.length > 0 && otherItems.length > 0) {
+    const divider = document.createElement("div");
+    divider.className = "global-promoted-divider";
+    listEl.appendChild(divider);
+  }
+
+  if (otherItems.length > 0) {
+    if (mineItems.length > 0) {
+      const othersLabel = document.createElement("div");
+      othersLabel.className = "global-promoted-group-label";
+      othersLabel.textContent = t("global_promoted_others");
+      listEl.appendChild(othersLabel);
+    }
+    for (const item of otherItems) {
+      listEl.appendChild(buildPromoCard(item, false));
+    }
+  }
+}
+
+async function loadGlobalPromotedMessages() {
+  if (globalPromotedLoading || !currentProfile?.id) return;
+  globalPromotedLoading = true;
+  try {
+    const res = await callFriendsApi("list_promoted_global", {});
+    if (res?.success && Array.isArray(res.items)) {
+      globalPromotedMessagesCache = res.items;
+    }
+  } catch (err) {
+    console.warn("Promoted global fetch skipped:", err?.message || err);
+  } finally {
+    globalPromotedLoading = false;
+    renderGlobalPromotedMessages();
+  }
+}
+
+async function togglePromoteGlobalMessage(message) {
+  if (!message?.id || !currentProfile?.id) return;
+  const isId = getAppLang() === "id";
+  const already = isGlobalMessagePromoted(message.id);
+  try {
+    if (already) {
+      const res = await callFriendsApi("unpromote_global_message", { messageId: message.id });
+      if (!res?.success) throw new Error(res?.error || (isId ? "Gagal membatalkan promosi." : "Failed to remove promotion."));
+      globalPromotedMessagesCache = globalPromotedMessagesCache.filter((it) => String(it.message_id) !== String(message.id));
+      renderGlobalPromotedMessages();
+      setChatNotice(isId ? "Promosi pesan dibatalkan." : "Message promotion removed.", 2400);
+    } else {
+      const rawText = String(message.text || message.content || "").trim();
+      if (!rawText) {
+        setChatNotice(isId ? "Hanya pesan teks yang bisa dipromosikan." : "Only text messages can be promoted.", 2400);
+        return;
+      }
+      const res = await callFriendsApi("promote_global_message", {
+        messageId: message.id,
+        messageText: rawText,
+        authorName: currentProfile.display_name || "Member"
+      });
+      if (!res?.success || !res.item) throw new Error(res?.error || (isId ? "Gagal mempromosikan pesan." : "Failed to promote message."));
+      globalPromotedMessagesCache = [
+        res.item,
+        ...globalPromotedMessagesCache.filter((it) => String(it.user_id) !== String(currentProfile.id) && String(it.message_id) !== String(message.id))
+      ];
+      renderGlobalPromotedMessages();
+      setChatNotice(isId ? "Pesan dipromosikan di tab Global (aktif 24 jam)." : "Message promoted in Global tab (active for 24h).", 3000);
+    }
+  } catch (err) {
+    setChatNotice(err?.message || (isId ? "Gagal memproses promosi." : "Could not update promotion."), 3600);
+  }
 }
 
 function renderGlobalDiscoverSnapshot(rows) {
@@ -6285,7 +6638,7 @@ function renderGlobalDiscoverSnapshot(rows) {
 
   if (!listEl) return;
   if (!Array.isArray(rows) || rows.length === 0) {
-    listEl.innerHTML = '<div class="global-activity-empty">No recent messages yet. Start the conversation!</div>';
+    listEl.innerHTML = `<div class="global-activity-empty">${getAppLang() === "id" ? "Belum ada pesan terbaru. Mulai obrolan!" : "No recent messages yet. Start the conversation!"}</div>`;
     return;
   }
 
@@ -6359,7 +6712,9 @@ async function refreshGlobalDiscoverPreview({ force = false } = {}) {
     }
     if (Array.isArray(rows)) {
       globalDiscoverLastFetchAt = Date.now();
+      globalDiscoverRowsCache = rows;
       renderGlobalDiscoverSnapshot(rows);
+      loadGlobalPromotedMessages();
     }
   } finally {
     globalDiscoverFetchInFlight = false;
@@ -6585,7 +6940,7 @@ function showRemoteTyping(isTyping, senderNameOverride = "") {
       const friendName = (partnerProfile?.display_name || "").trim() || "Friend";
       typingTextEl.textContent = `${friendName} is typing...`;
     } else {
-      typingTextEl.textContent = "Stranger is typing...";
+      typingTextEl.textContent = (getAppLang() === "id" ? "Lawan bicara sedang mengetik..." : "Stranger is typing...");
     }
   }
 
@@ -6673,7 +7028,7 @@ async function getAuthSession() {
   if (authError) throw authError;
 
   if (!authData.session) {
-    throw new Error("Failed to create anonymous identity.");
+    throw new Error(getAppLang() === "id" ? "Gagal membuat identitas anonim." : "Failed to create anonymous identity.");
   }
 
   return authData.session;
@@ -6700,7 +7055,7 @@ async function callFunction(name, body) {
   try {
     result = await response.json();
   } catch {
-    throw new Error(`Invalid server response from ${name}.`);
+    throw new Error((getAppLang() === "id" ? `Respons server tidak valid dari ${name}.` : `Invalid server response from ${name}.`));
   }
 
   if (!response.ok || result.success === false) {
@@ -6732,7 +7087,7 @@ async function createStrangerSession() {
 
 async function processPhoto(file) {
   if (!file) {
-    throw new Error("Please select a photo first.");
+    throw new Error(getAppLang() === "id" ? "Pilih foto terlebih dahulu." : "Please select a photo first.");
   }
 
   const allowedTypes = [
@@ -6742,11 +7097,11 @@ async function processPhoto(file) {
   ];
 
   if (!allowedTypes.includes(file.type)) {
-    throw new Error("Photo format must be JPG, PNG, or WebP.");
+    throw new Error(getAppLang() === "id" ? "Format foto harus JPG, PNG, atau WebP." : "Photo format must be JPG, PNG, or WebP.");
   }
 
   if (file.size > 20 * 1024 * 1024) {
-    throw new Error("Original photo size must be 20 MB or less.");
+    throw new Error(getAppLang() === "id" ? "Ukuran foto asli maksimal 20 MB." : "Original photo size must be 20 MB or less.");
   }
 
   let bitmap;
@@ -6771,7 +7126,7 @@ async function processPhoto(file) {
     const context = canvas.getContext("2d");
 
     if (!context) {
-      throw new Error("Failed to process photo.");
+      throw new Error((getAppLang() === "id" ? "Gagal memproses foto." : "Failed to process photo."));
     }
 
     context.drawImage(bitmap, 0, 0, width, height);
@@ -6782,7 +7137,7 @@ async function processPhoto(file) {
           if (result) {
             resolve(result);
           } else {
-            reject(new Error("Failed to process photo."));
+            reject(new Error((getAppLang() === "id" ? "Gagal memproses foto." : "Failed to process photo.")));
           }
         },
         file.type,
@@ -6810,7 +7165,7 @@ async function processPhoto(file) {
 
   } catch (error) {
     throw new Error(
-      error.message || "Failed to process photo. Try another one."
+      error.message || (getAppLang() === "id" ? "Gagal memproses foto. Coba foto lain." : "Failed to process photo. Try another one.")
     );
 
   } finally {
@@ -6823,7 +7178,7 @@ function clearSelectedPhoto() {
 
   $("photoInput").value = "";
   $("photoPreview").hidden = true;
-  $("photoFileName").textContent = "Photo selected";
+  $("photoFileName").textContent = (getAppLang() === "id" ? "Foto dipilih" : "Photo selected");
   syncSendButtonMode();
 }
 
@@ -6901,17 +7256,17 @@ async function sendPhoto() {
     try {
       result = await response.json();
     } catch {
-      throw new Error("Invalid server response.");
+      throw new Error(getAppLang() === "id" ? "Respons server tidak valid." : "Invalid server response.");
     }
 
     if (!response.ok || result.success === false) {
       throw new Error(
-        result.error || result.message || "Failed to send photo."
+        result.error || result.message || (getAppLang() === "id" ? "Gagal mengirim foto." : "Failed to send photo.")
       );
     }
 
     if (!result.message) {
-      throw new Error("Server did not return photo data.");
+      throw new Error(getAppLang() === "id" ? "Server tidak mengembalikan data foto." : "Server did not return photo data.");
     }
 
     if (conversationId !== currentConversation) {
@@ -7059,7 +7414,7 @@ function getVideoDuration(file) {
 
     const timer = setTimeout(() => {
       cleanup();
-      reject(new Error("Failed to read video duration."));
+      reject(new Error((getAppLang() === "id" ? "Gagal membaca durasi video." : "Failed to read video duration.")));
     }, 8000);
 
     videoEl.onloadedmetadata = () => {
@@ -7068,7 +7423,7 @@ function getVideoDuration(file) {
       cleanup();
 
       if (!Number.isFinite(duration) || duration <= 0) {
-        reject(new Error("Invalid or unreadable video duration."));
+        reject(new Error((getAppLang() === "id" ? "Durasi video tidak valid atau tidak terbaca." : "Invalid or unreadable video duration.")));
         return;
       }
       resolve(duration);
@@ -7086,20 +7441,20 @@ function getVideoDuration(file) {
 
 async function processVideo(file) {
   if (!file) {
-    throw new Error("Please select a video first.");
+    throw new Error(getAppLang() === "id" ? "Pilih video terlebih dahulu." : "Please select a video first.");
   }
 
   if (!ALLOWED_VIDEO_TYPES.includes(file.type)) {
-    throw new Error("Video format must be MP4 or WebM.");
+    throw new Error(getAppLang() === "id" ? "Format video harus MP4 atau WebM." : "Video format must be MP4 or WebM.");
   }
 
   if (file.size <= 0 || file.size > MAX_VIDEO_BYTES) {
-    throw new Error("Video size must be 50 MB or less.");
+    throw new Error(getAppLang() === "id" ? "Ukuran video maksimal 50 MB." : "Video size must be 50 MB or less.");
   }
 
   const duration = await getVideoDuration(file);
   if (duration > MAX_VIDEO_SECONDS) {
-    throw new Error("Video duration must be 30 seconds or less.");
+    throw new Error((getAppLang() === "id" ? "Durasi video maksimal 30 detik." : "Video duration must be 30 seconds or less."));
   }
 
   return {
@@ -7114,7 +7469,7 @@ function clearSelectedVideo() {
 
   $("videoInput").value = "";
   $("videoPreview").hidden = true;
-  $("videoFileName").textContent = "Video selected";
+  $("videoFileName").textContent = (getAppLang() === "id" ? "Video dipilih" : "Video selected");
   syncSendButtonMode();
 }
 
@@ -7199,17 +7554,17 @@ async function sendVideo() {
     try {
       result = await response.json();
     } catch {
-      throw new Error("Invalid server response.");
+      throw new Error(getAppLang() === "id" ? "Respons server tidak valid." : "Invalid server response.");
     }
 
     if (!response.ok || result.success === false) {
       throw new Error(
-        result.error || result.message || "Failed to send video."
+        result.error || result.message || (getAppLang() === "id" ? "Gagal mengirim video." : "Failed to send video.")
       );
     }
 
     if (!result.message) {
-      throw new Error("Server did not return video data.");
+      throw new Error((getAppLang() === "id" ? "Server tidak mengembalikan data video." : "Server did not return video data."));
     }
 
     if (conversationId !== currentConversation) {
@@ -7296,9 +7651,9 @@ function isRecentlySentMessage(id) {
 function makeOverviewPreview(msgObj) {
   if (!msgObj) return "";
   const t = msgObj.message_type || "text";
-  if (t === "photo") return "Photo";
+  if (t === "photo") return getAppLang() === "id" ? "Foto" : "Photo";
   if (t === "video") return "Video";
-  if (t === "voice") return "Voice note";
+  if (t === "voice") return getAppLang() === "id" ? "Pesan suara" : "Voice note";
   const sr = parseStoryReplyPayload(msgObj.content);
   if (sr) {
     const txt = String(sr.text || "").trim();
@@ -7570,7 +7925,7 @@ function syncGroupMembershipBar(myStatus = "active") {
   if (!isBlocked) return;
 
   if (isUnderReviewForMe) {
-    if (kickedText) kickedText.textContent = "Under admin review · Temporarily muted";
+    if (kickedText) kickedText.textContent = (getAppLang() === "id" ? "Sedang ditinjau admin · Dibisukan sementara" : "Under admin review · Temporarily muted");
     if (waitingAnim) waitingAnim.hidden = false;
     if (rejoinBtn) rejoinBtn.hidden = true;
     if (cancelRejoinBtn) cancelRejoinBtn.hidden = true;
@@ -7579,7 +7934,7 @@ function syncGroupMembershipBar(myStatus = "active") {
   }
 
   if (isMutedForMe) {
-    if (kickedText) kickedText.textContent = "Group muted · Only Admin & Moderators can send messages";
+    if (kickedText) kickedText.textContent = (getAppLang() === "id" ? "Grup dibisukan · Hanya Admin & Moderator yang dapat mengirim pesan" : "Group muted · Only Admin & Moderators can send messages");
     if (waitingAnim) waitingAnim.hidden = true;
     if (rejoinBtn) rejoinBtn.hidden = true;
     if (cancelRejoinBtn) cancelRejoinBtn.hidden = true;
@@ -7588,7 +7943,7 @@ function syncGroupMembershipBar(myStatus = "active") {
   }
 
   if (myStatus === "rejoin_requested") {
-    if (kickedText) kickedText.textContent = "Waiting for admin approval...";
+    if (kickedText) kickedText.textContent = (getAppLang() === "id" ? "Menunggu persetujuan admin..." : "Waiting for admin approval...");
     if (waitingAnim) waitingAnim.hidden = false;
     if (rejoinBtn) rejoinBtn.hidden = true;
     if (deleteBtn) deleteBtn.hidden = true;
@@ -7597,7 +7952,7 @@ function syncGroupMembershipBar(myStatus = "active") {
       cancelRejoinBtn.disabled = false;
     }
   } else {
-    if (kickedText) kickedText.textContent = "Removed from group";
+    if (kickedText) kickedText.textContent = (getAppLang() === "id" ? "Dikeluarkan dari grup" : "Removed from group");
     if (waitingAnim) waitingAnim.hidden = true;
     if (rejoinBtn) {
       rejoinBtn.hidden = false;
@@ -7884,12 +8239,12 @@ async function loadGroupMessages() {
       }
     }
     if (res && res.success === false) {
-      throw new Error(res.error || "Failed to load group messages.");
+      throw new Error(res.error || (getAppLang() === "id" ? "Gagal memuat pesan grup." : "Failed to load group messages."));
     }
   } catch (err) {
     console.warn("Load group messages failed:", err.message);
     if (activeChatMode === "group" && activeGroupChat?.id === groupId && (activeGroupRoom === "staff" ? "staff" : "main") === targetRoom && $("messages")?.children.length === 0) {
-      setChatNotice(err.message || "Failed to load group messages.", 4000);
+      setChatNotice(err.message || (getAppLang() === "id" ? "Gagal memuat pesan grup." : "Failed to load group messages."), 4000);
     }
   } finally {
     if (groupMessagesLoadInFlightId === loadKey) {
@@ -8074,6 +8429,16 @@ async function sendGroupMessage() {
     ? crypto.randomUUID()
     : ("gm-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8));
 
+  const grpBlockedList = Array.isArray(activeGroupChat?.blockedWords) ? activeGroupChat.blockedWords : [];
+  if (grpBlockedList.length > 0 && content) {
+    const lowerOut = String(content).toLowerCase();
+    const hitWord = grpBlockedList.find((w) => w && lowerOut.includes(String(w).toLowerCase()));
+    if (hitWord) {
+      setChatNotice(t("grp_blocked_word_err"), 3400);
+      return;
+    }
+  }
+
   try {
     const res = await callFriendsApi("send_group_message", {
       groupId,
@@ -8107,7 +8472,7 @@ async function sendGroupMessage() {
     }
     if (activeGroupChat?.id) {
       const memberTargets = (activeGroupChat.members || []).map((m) => m.id).filter((id) => id && id !== currentProfile.id);
-      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? "Voice note" : (msgObj.content || "New message");
+      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? (getAppLang() === "id" ? "Pesan suara" : (getAppLang() === "id" ? "Pesan suara" : "Voice note")) : (msgObj.content || (getAppLang() === "id" ? "Pesan baru" : "New message"));
       sendUserInboxPing(memberTargets, { mode: "group", chatId: activeGroupChat.id, groupName: activeGroupChat.name || "Group", senderId: currentProfile.id, senderName: (currentProfile.display_name || "").trim() || currentProfile.id || "User", preview: String(pingPrev).slice(0, 80) });
     }
     markGroupConversationRead(groupId, msgObj.created_at, true);
@@ -8124,7 +8489,7 @@ async function sendGroupMessage() {
     closeStrangerKeyboard();
     clearChatNotice();
   } catch (err) {
-    setChatNotice(err.message || "Failed to send message.", 3500);
+    setChatNotice(err.message || (getAppLang() === "id" ? "Gagal mengirim pesan." : "Failed to send message."), 3500);
   } finally {
     sending = false;
     if (groupSlowModeEndAt > Date.now() && activeChatMode === "group" && activeGroupChat?.id === groupSlowModeGroupId) {
@@ -8173,13 +8538,13 @@ async function sendGroupVoiceNote(blob, durationSeconds) {
     }
     if (activeGroupChat?.id) {
       const memberTargets = (activeGroupChat.members || []).map((m) => m.id).filter((id) => id && id !== currentProfile.id);
-      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? "Voice note" : (msgObj.content || "New message");
+      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? (getAppLang() === "id" ? "Pesan suara" : (getAppLang() === "id" ? "Pesan suara" : "Voice note")) : (msgObj.content || (getAppLang() === "id" ? "Pesan baru" : "New message"));
       sendUserInboxPing(memberTargets, { mode: "group", chatId: activeGroupChat.id, groupName: activeGroupChat.name || "Group", senderId: currentProfile.id, senderName: (currentProfile.display_name || "").trim() || currentProfile.id || "User", preview: String(pingPrev).slice(0, 80) });
     }
     markGroupConversationRead(groupId, msgObj.created_at, true);
     clearChatNotice();
   } catch (err) {
-    setChatNotice(err.message || "Failed to send voice note.", 4000);
+    setChatNotice(err.message || (getAppLang() === "id" ? "Gagal mengirim pesan suara." : "Failed to send voice note."), 4000);
   } finally {
     sendingVoice = false;
   }
@@ -8231,7 +8596,7 @@ async function sendGroupPhoto() {
     }
     if (activeGroupChat?.id) {
       const memberTargets = (activeGroupChat.members || []).map((m) => m.id).filter((id) => id && id !== currentProfile.id);
-      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? "Voice note" : (msgObj.content || "New message");
+      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? (getAppLang() === "id" ? "Pesan suara" : (getAppLang() === "id" ? "Pesan suara" : "Voice note")) : (msgObj.content || (getAppLang() === "id" ? "Pesan baru" : "New message"));
       sendUserInboxPing(memberTargets, { mode: "group", chatId: activeGroupChat.id, groupName: activeGroupChat.name || "Group", senderId: currentProfile.id, senderName: (currentProfile.display_name || "").trim() || currentProfile.id || "User", preview: String(pingPrev).slice(0, 80) });
     }
     markGroupConversationRead(groupId, msgObj.created_at, true);
@@ -8242,7 +8607,7 @@ async function sendGroupPhoto() {
     cancelReply();
     clearChatNotice();
   } catch (err) {
-    setChatNotice(err.message || "Failed to send photo.", 4500);
+    setChatNotice(err.message || (getAppLang() === "id" ? "Gagal mengirim foto." : "Failed to send photo."), 4500);
   } finally {
     sendingPhoto = false;
     $("sendBtn").disabled = false;
@@ -8302,7 +8667,7 @@ async function sendGroupVideo() {
     }
     if (activeGroupChat?.id) {
       const memberTargets = (activeGroupChat.members || []).map((m) => m.id).filter((id) => id && id !== currentProfile.id);
-      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? "Voice note" : (msgObj.content || "New message");
+      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? (getAppLang() === "id" ? "Pesan suara" : (getAppLang() === "id" ? "Pesan suara" : "Voice note")) : (msgObj.content || (getAppLang() === "id" ? "Pesan baru" : "New message"));
       sendUserInboxPing(memberTargets, { mode: "group", chatId: activeGroupChat.id, groupName: activeGroupChat.name || "Group", senderId: currentProfile.id, senderName: (currentProfile.display_name || "").trim() || currentProfile.id || "User", preview: String(pingPrev).slice(0, 80) });
     }
     markGroupConversationRead(groupId, msgObj.created_at, true);
@@ -8313,7 +8678,7 @@ async function sendGroupVideo() {
     cancelReply();
     clearChatNotice();
   } catch (err) {
-    setChatNotice(err.message || "Failed to send video.", 4500);
+    setChatNotice(err.message || (getAppLang() === "id" ? "Gagal mengirim video." : "Failed to send video."), 4500);
   } finally {
     sendingVideo = false;
     $("sendBtn").disabled = false;
@@ -8338,10 +8703,10 @@ function compressGroupAvatarFile(file) {
         ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
         resolve(canvas.toDataURL("image/jpeg", 0.8));
       };
-      img.onerror = () => reject(new Error("Invalid image file."));
+      img.onerror = () => reject(new Error((getAppLang() === "id" ? "File gambar tidak valid." : "Invalid image file.")));
       img.src = String(reader.result || "");
     };
-    reader.onerror = () => reject(new Error("Failed to read image."));
+    reader.onerror = () => reject(new Error((getAppLang() === "id" ? "Gagal membaca gambar." : "Failed to read image.")));
     reader.readAsDataURL(file);
   });
 }
@@ -8374,15 +8739,15 @@ async function openCreateGroupModal() {
   $("modalBody").innerHTML = `
     <div class="group-create-form">
       <div>
-        <label class="auth-label" for="newGroupNameInput">Group Name</label>
+        <label class="auth-label" for="newGroupNameInput">${getAppLang() === "id" ? "Nama Grup" : "Group Name"}</label>
         <input id="newGroupNameInput" class="auth-input full-width" type="text" maxlength="40" placeholder="Enter group name...">
       </div>
       <div>
-        <label class="auth-label" for="newGroupDescInput">Description (Optional)</label>
+        <label class="auth-label" for="newGroupDescInput">${getAppLang() === "id" ? "Deskripsi (Opsional)" : "Description (Optional)"}</label>
         <textarea id="newGroupDescInput" class="group-info-textarea" maxlength="180" placeholder="What is this group about?"></textarea>
       </div>
       <div>
-        <label class="auth-label">Select Friends</label>
+        <label class="auth-label">${getAppLang() === "id" ? "Pilih Teman" : "Select Friends"}</label>
         <div class="group-member-pick-list">
           ${friends.map((f, idx) => `
             <label class="group-member-pick-row">
@@ -8409,33 +8774,33 @@ async function openCreateGroupModal() {
   const cancelBtn = document.createElement("button");
   cancelBtn.type = "button";
   cancelBtn.className = "modal-action-btn";
-  cancelBtn.textContent = "Cancel";
+  cancelBtn.textContent = getAppLang() === "id" ? "Batal" : "Cancel";
   cancelBtn.addEventListener("click", () => closeModal(null));
 
   const createBtn = document.createElement("button");
   createBtn.type = "button";
   createBtn.className = "modal-action-btn primary";
-  createBtn.textContent = "Create Group";
+  createBtn.textContent = getAppLang() === "id" ? "Buat Grup" : "Create Group";
   createBtn.addEventListener("click", async () => {
     const name = String($("newGroupNameInput")?.value || "").trim();
     const description = String($("newGroupDescInput")?.value || "").trim();
     const checked = Array.from(document.querySelectorAll(".group-member-checkbox:checked")).map((cb) => cb.value);
     const statusEl = $("createGroupStatus");
     if (!name) {
-      if (statusEl) statusEl.textContent = "Please enter a group name.";
+      if (statusEl) statusEl.textContent = (getAppLang() === "id" ? "Masukkan nama grup." : "Please enter a group name.");
       $("newGroupNameInput")?.focus();
       return;
     }
     if (checked.length === 0) {
-      if (statusEl) statusEl.textContent = "Select at least 1 friend.";
+      if (statusEl) statusEl.textContent = (getAppLang() === "id" ? "Pilih minimal 1 teman." : "Select at least 1 friend.");
       return;
     }
     createBtn.disabled = true;
-    createBtn.textContent = "Creating...";
+    createBtn.textContent = (getAppLang() === "id" ? "Membuat..." : "Creating...");
     try {
       const res = await callFriendsApi("create_group", { name, description, memberIds: checked });
       if (!res?.success || !res?.group) {
-        throw new Error(res?.error || "Failed to create group.");
+        throw new Error(res?.error || (getAppLang() === "id" ? "Gagal membuat grup." : "Failed to create group."));
       }
       sendUserInboxPing(checked, {
         mode: "group_event",
@@ -8443,16 +8808,16 @@ async function openCreateGroupModal() {
         chatId: res.group.id,
         groupName: name,
         senderId: currentProfile.id,
-        title: "Added to Group",
-        preview: `${currentProfile.display_name || "Friend"} added you to ${name}`
+        title: getAppLang() === "id" ? "Ditambahkan ke Grup" : "Added to Group",
+        preview: getAppLang() === "id" ? `${currentProfile.display_name || "Teman"} menambahkanmu ke ${name}` : `${currentProfile.display_name || "Friend"} added you to ${name}`
       });
       await refreshFriendsOverview();
       closeModal(true);
       openGroupChat(res.group);
     } catch (err) {
-      if (statusEl) statusEl.textContent = err.message || "Failed to create group.";
+      if (statusEl) statusEl.textContent = err.message || (getAppLang() === "id" ? "Gagal membuat grup." : "Failed to create group.");
       createBtn.disabled = false;
-      createBtn.textContent = "Create Group";
+      createBtn.textContent = getAppLang() === "id" ? "Buat Grup" : "Create Group";
     }
   });
 
@@ -8612,7 +8977,7 @@ function openEditGroupModal(grp, members) {
         syncGrpAvatarMenu();
       }
     } catch (err) {
-      if (errEl) errEl.textContent = err.message || "Failed to process photo.";
+      if (errEl) errEl.textContent = err.message || (getAppLang() === "id" ? "Gagal memproses foto." : "Failed to process photo.");
     }
   });
 
@@ -8620,11 +8985,11 @@ function openEditGroupModal(grp, members) {
     const nextName = String($("editGroupNameInput")?.value || "").trim();
     const nextDesc = String($("editGroupDescInput")?.value || "").trim();
     if (!nextName) {
-      if (errEl) errEl.textContent = "Group name cannot be empty.";
+      if (errEl) errEl.textContent = (getAppLang() === "id" ? "Nama grup tidak boleh kosong." : "Group name cannot be empty.");
       return;
     }
     saveBtn.disabled = true;
-    if (errEl) errEl.textContent = "Saving changes...";
+    if (errEl) errEl.textContent = (getAppLang() === "id" ? "Menyimpan perubahan..." : "Saving changes...");
     try {
       const r = await callFriendsApi("update_group_profile", {
         groupId: grp.id,
@@ -8632,7 +8997,7 @@ function openEditGroupModal(grp, members) {
         description: nextDesc,
         avatarUrl: draftAvatar
       });
-      if (!r?.success) throw new Error(r?.error || "Failed to update group.");
+      if (!r?.success) throw new Error(r?.error || (getAppLang() === "id" ? "Gagal memperbarui grup." : "Failed to update group."));
       activeGroupChat.name = nextName;
       activeGroupChat.description = nextDesc;
       activeGroupChat.avatar_url = draftAvatar;
@@ -8641,7 +9006,7 @@ function openEditGroupModal(grp, members) {
       refreshFriendsOverview();
       openGroupInfoModal({ silent: true });
     } catch (err) {
-      if (errEl) errEl.textContent = err.message || "Failed to update group.";
+      if (errEl) errEl.textContent = err.message || (getAppLang() === "id" ? "Gagal memperbarui grup." : "Failed to update group.");
       saveBtn.disabled = false;
     }
   });
@@ -8650,7 +9015,7 @@ function openEditGroupModal(grp, members) {
 function openAddGroupMembersModal(grp, addableFriends) {
   if (!grp?.id) return;
   pushBackSentinel("groupSubpage");
-  $("modalTitle").textContent = "Add Members";
+  $("modalTitle").textContent = (getAppLang() === "id" ? "Tambah Anggota" : "Add Members");
   $("modalBody").innerHTML = `
     <div class="group-info-section">
       <div class="group-members-card">
@@ -8680,24 +9045,24 @@ function openAddGroupMembersModal(grp, addableFriends) {
   backBtn.type = "button";
   backBtn.id = "groupModalBackBtn";
   backBtn.className = "modal-action-btn";
-  backBtn.textContent = "Back";
+  backBtn.textContent = getAppLang() === "id" ? "Kembali" : "Back";
   backBtn.addEventListener("click", () => openGroupInfoModal({ silent: true }));
 
   const addBtn = document.createElement("button");
   addBtn.type = "button";
   addBtn.className = "modal-action-btn primary";
-  addBtn.textContent = "Add Selected";
+  addBtn.textContent = (getAppLang() === "id" ? "Tambahkan Terpilih" : "Add Selected");
   addBtn.addEventListener("click", async () => {
     const ids = Array.from(document.querySelectorAll(".group-add-member-cb:checked")).map((cb) => cb.value);
     const statusEl = $("addMembersStatus");
     if (ids.length === 0) {
-      if (statusEl) statusEl.textContent = "Select at least 1 friend to add.";
+      if (statusEl) statusEl.textContent = (getAppLang() === "id" ? "Pilih minimal 1 teman untuk ditambahkan." : "Select at least 1 friend to add.");
       return;
     }
     addBtn.disabled = true;
     try {
       const r = await callFriendsApi("add_group_members", { groupId: grp.id, memberIds: ids });
-      if (!r?.success) throw new Error(r?.error || "Failed to add members.");
+      if (!r?.success) throw new Error(r?.error || (getAppLang() === "id" ? "Gagal menambahkan anggota." : "Failed to add members."));
       if (r.pendingApproval) {
         if (r.adminId) {
           sendUserInboxPing([r.adminId], {
@@ -8707,7 +9072,7 @@ function openAddGroupMembersModal(grp, addableFriends) {
             groupName: grp.name || "Group",
             senderId: currentProfile.id,
             title: `Add Request · ${grp.name || "Group"}`,
-            preview: `${currentProfile.display_name || "Moderator"} asked to add ${ids.length} friend${ids.length > 1 ? "s" : ""}`
+            preview: getAppLang() === "id" ? `${currentProfile.display_name || "Moderator"} meminta menambahkan ${ids.length} teman` : `${currentProfile.display_name || "Moderator"} asked to add ${ids.length} friend${ids.length > 1 ? "s" : ""}`
           });
         }
       } else {
@@ -8717,8 +9082,8 @@ function openAddGroupMembersModal(grp, addableFriends) {
           chatId: grp.id,
           groupName: grp.name || "Group",
           senderId: currentProfile.id,
-          title: "Added to Group",
-          preview: `${currentProfile.display_name || "Admin"} added you to ${grp.name || "Group"}`
+          title: getAppLang() === "id" ? "Ditambahkan ke Grup" : "Added to Group",
+          preview: getAppLang() === "id" ? `${currentProfile.display_name || "Admin"} menambahkanmu ke ${grp.name || "Grup"}` : `${currentProfile.display_name || "Admin"} added you to ${grp.name || "Group"}`
         });
       }
       refreshFriendsOverview();
@@ -8727,7 +9092,7 @@ function openAddGroupMembersModal(grp, addableFriends) {
       }
       openGroupInfoModal({ silent: true });
     } catch (err) {
-      if (statusEl) statusEl.textContent = err.message || "Failed to add members.";
+      if (statusEl) statusEl.textContent = err.message || (getAppLang() === "id" ? "Gagal menambahkan anggota." : "Failed to add members.");
       addBtn.disabled = false;
     }
   });
@@ -8833,7 +9198,7 @@ async function openGroupInfoModal(options = {}) {
   if (!isSilent) {
     if (modalResolver) closeModal(false);
     $("modalTitle").textContent = t("grp_info_title");
-    $("modalBody").innerHTML = '<div class="group-info-section"><div class="friends-empty-state">Loading group details...</div></div>';
+    $("modalBody").innerHTML = `<div class="group-info-section"><div class="friends-empty-state">${getAppLang() === "id" ? "Memuat detail grup..." : "Loading group details..."}</div></div>`;
     $("modalActions").innerHTML = "";
     $("appModal").classList.add("is-fullpage");
     $("appModal").hidden = false;
@@ -8844,12 +9209,12 @@ async function openGroupInfoModal(options = {}) {
     if (!isPoll) $("modalActions").innerHTML = "";
     $("appModal").classList.add("is-fullpage");
     $("appModal").hidden = false;
-    if (!isPoll) setGroupInfoBusy(true, "Refreshing...");
+    if (!isPoll) setGroupInfoBusy(true, getAppLang() === "id" ? "Memuat ulang..." : "Refreshing...");
   }
 
   try {
     const res = await callFriendsApi("get_group_details", { groupId });
-    if (!res?.success || !res?.group) throw new Error(res?.error || "Failed to load group.");
+    if (!res?.success || !res?.group) throw new Error(res?.error || (getAppLang() === "id" ? "Gagal memuat grup." : "Failed to load group."));
     if (activeChatMode !== "group" || activeGroupChat?.id !== groupId || $("appModal")?.hidden || ($("modalTitle")?.textContent !== "Group Info" && $("modalTitle")?.textContent !== t("grp_info_title"))) {
       return;
     }
@@ -8891,25 +9256,25 @@ async function openGroupInfoModal(options = {}) {
             </div>
             <div class="group-profile-meta">
               <h3 class="group-profile-name">${escapeHtmlText(grp.name || "Group")}</h3>
-              <span class="group-profile-badge">GROUP</span>
+              <span class="group-profile-badge">${getAppLang() === "id" ? "GRUP" : "GROUP"}</span>
             </div>
           </div>
 
-          <p class="group-profile-bio">${escapeHtmlText(grp.description || (isAdmin ? "Add a group description so members know what this chat is about." : "No description yet."))}</p>
+          <p class="group-profile-bio">${escapeHtmlText(grp.description || (isAdmin ? (getAppLang() === "id" ? "Tambahkan deskripsi grup agar anggota tahu topik obrolan ini." : "Add a group description so members know what this chat is about.") : (getAppLang() === "id" ? "Belum ada deskripsi." : "No description yet.")))}</p>
 
           <div class="group-rules-chips group-rules-inline">
             <span class="group-rule-chip is-limit">
               <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-              <span>Max ${Number(grp.maxMembers) || 250}</span>
+              <span>${getAppLang() === "id" ? "Maks" : "Max"} ${Number(grp.maxMembers) || 250}</span>
             </span>
             <span class="group-rule-chip${Number(grp.slowModeSeconds) > 0 ? " is-slow" : ""}">
               <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
-              <span>Slow mode: ${Number(grp.slowModeSeconds) > 0 ? (Number(grp.slowModeSeconds) >= 60 ? `${Number(grp.slowModeSeconds) / 60}m` : `${Number(grp.slowModeSeconds)}s`) : "Off"}</span>
+              <span>${getAppLang() === "id" ? "Mode lambat" : "Slow mode"}: ${Number(grp.slowModeSeconds) > 0 ? (Number(grp.slowModeSeconds) >= 60 ? `${Number(grp.slowModeSeconds) / 60}m` : `${Number(grp.slowModeSeconds)}s`) : (getAppLang() === "id" ? "Mati" : "Off")}</span>
             </span>
             ${grp.isMuted ? `
               <span class="group-rule-chip is-muted">
                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
-                <span>Muted</span>
+                <span>${getAppLang() === "id" ? "Dibisukan" : "Muted"}</span>
               </span>
             ` : ""}
           </div>
@@ -8983,15 +9348,26 @@ async function openGroupInfoModal(options = {}) {
                 <span>${t("grp_slow_mode_desc")}</span>
               </div>
               <select id="groupSlowModeSelect" class="group-limit-select" aria-label="Slow mode">
-                ${[[0, "Off"], [5, "5s"], [15, "15s"], [30, "30s"], [60, "1m"], [300, "5m"]].map(([val, lbl]) => `<option value="${val}" ${(Number(grp.slowModeSeconds) || 0) === val ? "selected" : ""}>${lbl}</option>`).join("")}
+                ${[[0, getAppLang() === "id" ? "Mati" : "Off"], [5, "5s"], [15, "15s"], [30, "30s"], [60, "1m"], [300, "5m"]].map(([val, lbl]) => `<option value="${val}" ${(Number(grp.slowModeSeconds) || 0) === val ? "selected" : ""}>${lbl}</option>`).join("")}
               </select>
+            </div>
+            <div style="border-top: 1px solid rgba(15, 23, 42, 0.06);"></div>
+            <div class="group-mod-perm-row">
+              <label class="group-mod-perm-text" for="toggleGroupBlockedFilter" style="cursor:pointer;">
+                <strong>${t("grp_blocked_words")}</strong>
+                <span>${t("grp_blocked_words_desc")}</span>
+              </label>
+              <div class="group-blocked-actions">
+                <button id="openGroupBlockedWordsBtn" type="button" class="group-blocked-edit-btn" ${(Array.isArray(grp.blockedWords) && grp.blockedWords.length > 0) ? "" : "hidden"}>${getAppLang() === "id" ? "Edit" : "Edit"}</button>
+                <input id="toggleGroupBlockedFilter" type="checkbox" class="group-mod-perm-toggle" ${(Array.isArray(grp.blockedWords) && grp.blockedWords.length > 0) ? "checked" : ""}>
+              </div>
             </div>
           </div>
         ` : ""}
 
         ${(isAdmin || isModerator) && Array.isArray(grp.rejoinRequests) && grp.rejoinRequests.length > 0 ? `
           <div class="group-members-head">
-            <label class="auth-label">Join & Rejoin Requests (${grp.rejoinRequests.length})</label>
+            <label class="auth-label">${getAppLang() === "id" ? "Permintaan Gabung & Gabung Ulang" : "Join & Rejoin Requests"} (${grp.rejoinRequests.length})</label>
           </div>
           <div class="group-members-card">
             ${grp.rejoinRequests.map((req, idx) => `
@@ -9013,7 +9389,7 @@ async function openGroupInfoModal(options = {}) {
                     <button type="button" class="rejoin-accept-btn" data-rejoin-accept="${escapeHtmlAttr(req.id)}" aria-label="Accept" title="Accept"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>
                     <button type="button" class="rejoin-decline-btn" data-rejoin-decline="${escapeHtmlAttr(req.id)}" aria-label="Decline" title="Decline"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
                   </div>
-                ` : '<span class="group-pending-pill">Pending</span>'}
+                ` : '<span class="group-pending-pill">${getAppLang() === "id" ? "Menunggu" : "Pending"}</span>'}
               </div>
             `).join("")}
           </div>
@@ -9023,7 +9399,7 @@ async function openGroupInfoModal(options = {}) {
           <div class="group-members-card group-action-card-wrap">
             <button id="openAddMembersBtn" type="button" class="group-action-row-btn">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
-              <span>Add friends</span>
+              <span>${getAppLang() === "id" ? "Tambah teman" : "Add friends"}</span>
             </button>
           </div>
         ` : ""}
@@ -9051,7 +9427,7 @@ async function openGroupInfoModal(options = {}) {
                       <button type="button" class="rejoin-accept-btn" data-kick-approve="${escapeHtmlAttr(kr.id)}" aria-label="Approve kick" title="Approve & Kick"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>
                       <button type="button" class="rejoin-decline-btn" data-kick-decline="${escapeHtmlAttr(kr.id)}" aria-label="Decline kick" title="Decline"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
                     </div>
-                  ` : '<span class="group-pending-pill">Pending</span>'}
+                  ` : '<span class="group-pending-pill">${getAppLang() === "id" ? "Menunggu" : "Pending"}</span>'}
                 </div>
                 <div class="group-kick-req-reason">“${escapeHtmlText(kr.reason || "")}”</div>
               </div>
@@ -9077,12 +9453,12 @@ async function openGroupInfoModal(options = {}) {
                   ? '<span class="group-admin-pill">Admin</span>'
                   : (m.role === "moderator" ? '<span class="group-mod-pill">Moderator</span>' : "")}
                 ${isAdmin && m.id !== grp.createdBy ? `
-                  <button type="button" class="row-more-btn group-member-more-btn" data-member-menu="${escapeHtmlAttr(m.id)}" aria-label="Member options" title="Options">${THREE_DOTS_SVG}</button>
+                  <button type="button" class="row-more-btn group-member-more-btn" data-member-menu="${escapeHtmlAttr(m.id)}" aria-label="${getAppLang() === 'id' ? 'Opsi anggota' : 'Member options'}" title="Options">${THREE_DOTS_SVG}</button>
                   <button type="button" class="group-role-toggle-btn${m.role === "moderator" ? " is-mod" : ""}" data-toggle-role="${escapeHtmlAttr(m.id)}" data-current-role="${m.role === "moderator" ? "moderator" : "member"}" hidden></button>
                   <button type="button" class="group-remove-member-btn" data-remove-member="${escapeHtmlAttr(m.id)}" hidden></button>
                 ` : ""}
                 ${isModerator && m.id !== grp.createdBy && m.id !== currentProfile.id && m.role !== "moderator" ? `
-                  <button type="button" class="row-more-btn group-member-more-btn" data-member-menu="${escapeHtmlAttr(m.id)}" aria-label="Member options" title="Options">${THREE_DOTS_SVG}</button>
+                  <button type="button" class="row-more-btn group-member-more-btn" data-member-menu="${escapeHtmlAttr(m.id)}" aria-label="${getAppLang() === 'id' ? 'Opsi anggota' : 'Member options'}" title="Options">${THREE_DOTS_SVG}</button>
                   <button type="button" class="group-remove-member-btn" data-request-kick="${escapeHtmlAttr(m.id)}" data-request-kick-name="${escapeHtmlAttr((m.display_name || "").trim() || "this member")}" hidden></button>
                 ` : ""}
               </div>
@@ -9124,7 +9500,7 @@ async function openGroupInfoModal(options = {}) {
         btn.disabled = true;
         try {
           const r = await callFriendsApi("respond_rejoin_request", { groupId, targetId, decision });
-          if (!r?.success) throw new Error(r?.error || "Failed to respond.");
+          if (!r?.success) throw new Error(r?.error || (getAppLang() === "id" ? "Gagal merespons." : "Failed to respond."));
           if (decision === "accept") {
             sendUserInboxPing([targetId], {
               mode: "group_event",
@@ -9132,15 +9508,15 @@ async function openGroupInfoModal(options = {}) {
               chatId: groupId,
               groupName: grp.name || "Group",
               senderId: currentProfile.id,
-              title: "Rejoin Request Accepted",
-              preview: `You are back in ${grp.name || "Group"}`
+              title: getAppLang() === "id" ? "Permintaan Gabung Diterima" : "Rejoin Request Accepted",
+              preview: getAppLang() === "id" ? `Kamu kembali masuk ke ${grp.name || "Grup"}` : `You are back in ${grp.name || "Group"}`
             });
           }
           refreshFriendsOverview();
           openGroupInfoModal({ silent: true });
         } catch (err) {
           setGroupInfoBusy(false);
-          if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || "Failed to respond.";
+          if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || (getAppLang() === "id" ? "Gagal merespons." : "Failed to respond.");
           btn.disabled = false;
         }
       });
@@ -9163,7 +9539,7 @@ async function openGroupInfoModal(options = {}) {
         const memberName = row.getAttribute("data-member-name") || "Stranger";
         const memberAvatar = row.getAttribute("data-member-avatar") || null;
         if (!memberId) return;
-        modalReturnHandler = () => openGroupInfoModal();
+        modalReturnHandler = () => openGroupInfoModal({ silent: true });
         openUserMiniProfile(memberId, memberName, memberAvatar);
       });
     });
@@ -9180,14 +9556,14 @@ async function openGroupInfoModal(options = {}) {
         if (roleBtn) {
           const isModNow = roleBtn.getAttribute("data-current-role") === "moderator";
           items.push({
-            label: isModNow ? "Remove Moderator" : "Make Moderator",
+            label: isModNow ? (getAppLang() === "id" ? "Hapus Moderator" : "Remove Moderator") : (getAppLang() === "id" ? "Jadikan Moderator" : "Make Moderator"),
             icon: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
             onClick: () => roleBtn.click()
           });
         }
         if (removeBtn) {
           items.push({
-            label: "Remove member",
+            label: getAppLang() === "id" ? "Keluarkan anggota" : "Remove member",
             danger: true,
             icon: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="17" y1="11" x2="23" y2="11"/></svg>`,
             onClick: () => removeBtn.click()
@@ -9195,7 +9571,7 @@ async function openGroupInfoModal(options = {}) {
         }
         if (kickReqBtn) {
           items.push({
-            label: "Request removal",
+            label: getAppLang() === "id" ? "Ajukan keluarkan" : "Request removal",
             danger: true,
             icon: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="17" y1="11" x2="23" y2="11"/></svg>`,
             onClick: () => kickReqBtn.click()
@@ -9203,6 +9579,172 @@ async function openGroupInfoModal(options = {}) {
         }
         openRowActionMenu(btn, items);
       });
+    });
+
+    const openGroupBlockedWordsPage = () => {
+      const isId = getAppLang() === "id";
+      const overlay = $("appModal");
+      const titleEl = $("modalTitle");
+      const bodyEl = $("modalBody");
+      const actionsEl = $("modalActions");
+      if (!overlay || !bodyEl) return;
+
+      pushBackSentinel("settingsSubpage");
+      window._settingsSubpageBackHandler = () => {
+        window._settingsSubpageBackHandler = null;
+        syncModalHeaderBackBtn(null);
+        openGroupInfoModal();
+      };
+      syncModalHeaderBackBtn(null);
+      modalReturnHandler = () => {
+        syncPopBackSentinel("settingsSubpage");
+        openGroupInfoModal();
+      };
+
+      if (titleEl) titleEl.textContent = t("grp_blocked_words");
+      if (actionsEl) actionsEl.innerHTML = "";
+      overlay.classList.add("is-fullpage");
+      overlay.hidden = false;
+
+      bodyEl.innerHTML = `
+        <div class="group-blocked-page">
+          <div class="group-blocked-page-card">
+            <p class="group-blocked-page-desc">${escapeHtmlText(t("grp_blocked_words_desc"))}</p>
+            <div class="group-blocked-input-row">
+              <input id="groupBlockedWordInput" type="text" class="group-blocked-input" placeholder="${t("grp_blocked_words_ph")}" maxlength="120" autocomplete="off">
+              <button id="groupBlockedWordAddBtn" type="button" class="group-blocked-add-btn">${t("grp_blocked_words_add")}</button>
+            </div>
+            <div id="groupBlockedStatus" class="group-blocked-status" aria-live="polite"></div>
+          </div>
+          <div class="group-blocked-page-card">
+            <div class="group-blocked-page-list-head">
+              <span>${isId ? "Daftar kata terlarang" : "Blocked words list"}</span>
+              <span id="groupBlockedPageCount">0</span>
+            </div>
+            <div id="groupBlockedWordsChips" class="group-blocked-chips"></div>
+          </div>
+        </div>
+      `;
+
+      const renderChips = () => {
+        const chipsEl = $("groupBlockedWordsChips");
+        const countEl = $("groupBlockedPageCount");
+        const list = Array.isArray(grp.blockedWords) ? grp.blockedWords : [];
+        if (countEl) countEl.textContent = String(list.length);
+        if (!chipsEl) return;
+        if (list.length === 0) {
+          chipsEl.innerHTML = `<span class="group-blocked-empty">${escapeHtmlText(t("grp_blocked_words_empty"))}</span>`;
+          return;
+        }
+        chipsEl.innerHTML = "";
+        list.forEach((word) => {
+          const chip = document.createElement("span");
+          chip.className = "group-blocked-chip";
+          const lbl = document.createElement("span");
+          lbl.textContent = word;
+          const del = document.createElement("button");
+          del.type = "button";
+          del.className = "group-blocked-chip-del";
+          del.setAttribute("aria-label", `Remove ${word}`);
+          del.textContent = "×";
+          del.addEventListener("click", async () => {
+            const next = (Array.isArray(grp.blockedWords) ? grp.blockedWords : []).filter((w) => w !== word);
+            await saveWords(next);
+          });
+          chip.append(lbl, del);
+          chipsEl.appendChild(chip);
+        });
+      };
+
+      const setStatus = (msg, kind = "") => {
+        const stEl = $("groupBlockedStatus");
+        if (!stEl) return;
+        stEl.textContent = msg || "";
+        stEl.className = `group-blocked-status${kind ? ` is-${kind}` : ""}`;
+      };
+
+      const saveWords = async (nextWords) => {
+        const addBtn = $("groupBlockedWordAddBtn");
+        if (addBtn) addBtn.disabled = true;
+        setStatus("", "");
+        try {
+          const r = await callFriendsApi("set_group_blocked_words", { groupId, blockedWords: nextWords });
+          if (!r?.success) throw new Error(r?.error || (isId ? "Gagal menyimpan filter kata." : "Failed to save blocked words."));
+          grp.blockedWords = Array.isArray(r.blockedWords) ? r.blockedWords : [];
+          if (activeGroupChat && activeGroupChat.id === groupId) {
+            activeGroupChat.blockedWords = grp.blockedWords;
+          }
+          const cachedGrp = (friendsOverviewCache?.groups || []).find((x) => x.id === groupId);
+          if (cachedGrp) cachedGrp.blockedWords = grp.blockedWords;
+          renderChips();
+          setStatus("", "");
+        } catch (err) {
+          setStatus(err?.message || (isId ? "Gagal menyimpan filter kata." : "Failed to save blocked words."), "err");
+        } finally {
+          if (addBtn) addBtn.disabled = false;
+        }
+      };
+
+      const addFromInput = async () => {
+        const inp = $("groupBlockedWordInput");
+        const raw = String(inp?.value || "").trim();
+        if (!raw) return;
+        const incoming = raw.split(",").map((w) => w.trim().toLowerCase()).filter(Boolean);
+        if (incoming.length === 0) return;
+        const cur = Array.isArray(grp.blockedWords) ? [...grp.blockedWords] : [];
+        const seen = new Set(cur.map((w) => String(w || "").toLowerCase()));
+        let changed = false;
+        for (const w of incoming) {
+          const clean = w.slice(0, 40);
+          if (clean && !seen.has(clean)) {
+            seen.add(clean);
+            cur.push(clean);
+            changed = true;
+          }
+        }
+        if (inp) inp.value = "";
+        if (changed) await saveWords(cur);
+      };
+
+      renderChips();
+      $("groupBlockedWordAddBtn")?.addEventListener("click", addFromInput);
+      $("groupBlockedWordInput")?.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          addFromInput();
+        }
+      });
+    };
+
+    $("openGroupBlockedWordsBtn")?.addEventListener("click", openGroupBlockedWordsPage);
+    $("toggleGroupBlockedFilter")?.addEventListener("change", async (ev) => {
+      const checked = Boolean(ev.target?.checked);
+      const editBtn = $("openGroupBlockedWordsBtn");
+      if (checked) {
+        if (editBtn) editBtn.hidden = false;
+        const hasWords = Array.isArray(grp.blockedWords) && grp.blockedWords.length > 0;
+        if (!hasWords) {
+          openGroupBlockedWordsPage();
+        }
+      } else {
+        if (editBtn) editBtn.hidden = true;
+        if (Array.isArray(grp.blockedWords) && grp.blockedWords.length > 0) {
+          try {
+            const r = await callFriendsApi("set_group_blocked_words", { groupId, blockedWords: [] });
+            if (!r?.success) throw new Error(r?.error || "Failed");
+            grp.blockedWords = [];
+            if (activeGroupChat && activeGroupChat.id === groupId) {
+              activeGroupChat.blockedWords = [];
+            }
+            const cachedGrp = (friendsOverviewCache?.groups || []).find((x) => x.id === groupId);
+            if (cachedGrp) cachedGrp.blockedWords = [];
+          } catch (err) {
+            if (ev.target) ev.target.checked = true;
+            if (editBtn) editBtn.hidden = false;
+            setChatNotice(err?.message || (getAppLang() === "id" ? "Gagal mematikan filter kata." : "Failed to disable word filter."), 3200);
+          }
+        }
+      }
     });
 
     $("openAddMembersBtn")?.addEventListener("click", () => {
@@ -9220,7 +9762,7 @@ async function openGroupInfoModal(options = {}) {
       if (el) el.disabled = true;
       try {
         const r = await callFriendsApi("set_group_limits", { groupId, maxMembers, slowModeSeconds });
-        if (!r?.success) throw new Error(r?.error || "Failed to update group limits.");
+        if (!r?.success) throw new Error(r?.error || (getAppLang() === "id" ? "Gagal memperbarui batas grup." : "Failed to update group limits."));
         grp.maxMembers = r.maxMembers;
         grp.slowModeSeconds = r.slowModeSeconds;
         if (activeGroupChat && activeGroupChat.id === groupId) {
@@ -9232,7 +9774,7 @@ async function openGroupInfoModal(options = {}) {
           cachedGrp.maxMembers = r.maxMembers;
           cachedGrp.slowModeSeconds = r.slowModeSeconds;
         }
-        const msgPreview = r.systemMessage || `Group updated · Max ${r.maxMembers} · Slow mode ${r.slowModeSeconds ? (r.slowModeSeconds >= 60 ? `${r.slowModeSeconds / 60}m` : `${r.slowModeSeconds}s`) : "Off"}`;
+        const msgPreview = r.systemMessage || (getAppLang() === "id" ? `Grup diperbarui · Maks ${r.maxMembers} · Mode lambat ${r.slowModeSeconds ? (r.slowModeSeconds >= 60 ? `${r.slowModeSeconds / 60}m` : `${r.slowModeSeconds}s`) : "Mati"}` : `Group updated · Max ${r.maxMembers} · Slow mode ${r.slowModeSeconds ? (r.slowModeSeconds >= 60 ? `${r.slowModeSeconds / 60}m` : `${r.slowModeSeconds}s`) : "Off"}`);
         const otherIds = members.map((m) => m.id).filter((id) => id && id !== currentProfile.id);
         if (otherIds.length > 0 && r.systemMessage) {
           sendUserInboxPing(otherIds, {
@@ -9253,7 +9795,7 @@ async function openGroupInfoModal(options = {}) {
       } catch (err) {
         if (maxSel) maxSel.value = String(prevMax);
         if (slowSel) slowSel.value = String(prevSlow);
-        setChatNotice(err.message || "Failed to update group limits.", 4000);
+        setChatNotice(err.message || (getAppLang() === "id" ? "Gagal memperbarui batas grup." : "Failed to update group limits."), 4000);
       } finally {
         if (el) el.disabled = false;
       }
@@ -9267,7 +9809,7 @@ async function openGroupInfoModal(options = {}) {
       toggle.disabled = true;
       try {
         const r = await callFriendsApi("set_group_muted", { groupId, isMuted });
-        if (!r?.success) throw new Error(r?.error || "Failed to update mute setting.");
+        if (!r?.success) throw new Error(r?.error || (getAppLang() === "id" ? "Gagal memperbarui pengaturan bisu." : "Failed to update mute setting."));
         grp.isMuted = isMuted;
         if (activeGroupChat && activeGroupChat.id === groupId) {
           activeGroupChat.isMuted = isMuted;
@@ -9307,12 +9849,12 @@ async function openGroupInfoModal(options = {}) {
       toggle.disabled = true;
       try {
         const r = await callFriendsApi("set_group_mod_edit_permission", { groupId, allow });
-        if (!r?.success) throw new Error(r?.error || "Failed to update permission.");
+        if (!r?.success) throw new Error(r?.error || (getAppLang() === "id" ? "Gagal memperbarui izin." : "Failed to update permission."));
         grp.allowModEditInfo = allow;
         if ($("groupInfoStatus")) $("groupInfoStatus").textContent = allow ? t("grp_mods_can_edit") : t("grp_only_admin_edit");
       } catch (err) {
         toggle.checked = !allow;
-        if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || "Failed to update permission.";
+        if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || (getAppLang() === "id" ? "Gagal memperbarui izin." : "Failed to update permission.");
       } finally {
         toggle.disabled = false;
       }
@@ -9329,7 +9871,7 @@ async function openGroupInfoModal(options = {}) {
           nextRole === "moderator" ? "Make Moderator" : "Remove Moderator",
           nextRole === "moderator"
             ? `Promote <strong>${escapeHtmlText(targetName)}</strong> to <strong>Moderator</strong>? They can submit kick requests for your approval.`
-            : `Change <strong>${escapeHtmlText(targetName)}</strong> back to a regular <strong>Member</strong>?`,
+            : `Change <strong>${escapeHtmlText(targetName)}</strong> back to a regular <strong>${getAppLang() === "id" ? "Anggota" : "Member"}</strong>?`,
           nextRole === "moderator" ? "Make Moderator" : "Confirm",
           "primary"
         );
@@ -9338,7 +9880,7 @@ async function openGroupInfoModal(options = {}) {
           $("appModal").classList.add("is-fullpage");
           setGroupInfoBusy(true, "Updating role...");
           const r = await callFriendsApi("set_group_member_role", { groupId, targetId, role: nextRole });
-          if (!r?.success) throw new Error(r?.error || "Failed to update role.");
+          if (!r?.success) throw new Error(r?.error || (getAppLang() === "id" ? "Gagal memperbarui peran." : "Failed to update role."));
           const otherMemberIds = members.map((m) => m.id).filter((id) => id && id !== currentProfile.id);
           const roleEventText = nextRole === "moderator"
             ? `${currentProfile.display_name || "Admin"} promoted ${targetName} to Moderator`
@@ -9358,7 +9900,7 @@ async function openGroupInfoModal(options = {}) {
           await openGroupInfoModal({ silent: true });
         } catch (err) {
           setGroupInfoBusy(false);
-          if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || "Failed to update role.";
+          if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || (getAppLang() === "id" ? "Gagal memperbarui peran." : "Failed to update role.");
           openGroupInfoModal({ silent: true });
         }
       });
@@ -9370,11 +9912,11 @@ async function openGroupInfoModal(options = {}) {
         const targetName = btn.getAttribute("data-request-kick-name") || "this member";
         if (!targetId) return;
         modalReturnHandler = () => openGroupInfoModal();
-        $("modalTitle").textContent = "Request Kick";
+        $("modalTitle").textContent = (getAppLang() === "id" ? "Ajukan Keluarkan" : "Request Kick");
         $("modalBody").innerHTML = `
           <div class="group-kick-form">
-            <p class="group-kick-form-desc">Submit a request to the Admin to remove <strong>${escapeHtmlText(targetName)}</strong>.</p>
-            <label class="auth-label" for="kickReasonInput">Reason (required)</label>
+            <p class="group-kick-form-desc">${getAppLang() === "id" ? "Ajukan permintaan ke Admin untuk mengeluarkan " : "Submit a request to the Admin to remove "}<strong>${escapeHtmlText(targetName)}</strong>.</p>
+            <label class="auth-label" for="kickReasonInput">${getAppLang() === "id" ? "Alasan (wajib)" : "Reason (required)"}</label>
             <textarea id="kickReasonInput" class="group-kick-reason-input" maxlength="200" rows="3" placeholder="Explain why this member should be removed..."></textarea>
             <div id="kickRequestError" class="status auth-status"></div>
           </div>
@@ -9383,7 +9925,7 @@ async function openGroupInfoModal(options = {}) {
         const cancelBtn = document.createElement("button");
         cancelBtn.type = "button";
         cancelBtn.className = "modal-action-btn";
-        cancelBtn.textContent = "Cancel";
+        cancelBtn.textContent = getAppLang() === "id" ? "Batal" : "Cancel";
         cancelBtn.addEventListener("click", () => {
           modalReturnHandler = null;
           openGroupInfoModal({ silent: true });
@@ -9391,17 +9933,17 @@ async function openGroupInfoModal(options = {}) {
         const submitBtn = document.createElement("button");
         submitBtn.type = "button";
         submitBtn.className = "modal-action-btn danger";
-        submitBtn.textContent = "Send Request";
+        submitBtn.textContent = (getAppLang() === "id" ? "Kirim Permintaan" : "Send Request");
         submitBtn.addEventListener("click", async () => {
           const reason = ($("kickReasonInput")?.value || "").trim();
           if (!reason) {
-            if ($("kickRequestError")) $("kickRequestError").textContent = "Please type a reason before sending.";
+            if ($("kickRequestError")) $("kickRequestError").textContent = (getAppLang() === "id" ? "Tulis alasan sebelum mengirim." : "Please type a reason before sending.");
             return;
           }
           submitBtn.disabled = true;
           try {
             const r = await callFriendsApi("request_kick_member", { groupId, targetId, reason });
-            if (!r?.success) throw new Error(r?.error || "Failed to send kick request.");
+            if (!r?.success) throw new Error(r?.error || (getAppLang() === "id" ? "Gagal mengirim permintaan keluarkan." : "Failed to send kick request."));
             if (grp.createdBy) {
               sendUserInboxPing([grp.createdBy], {
                 mode: "group_event",
@@ -9410,13 +9952,13 @@ async function openGroupInfoModal(options = {}) {
                 groupName: grp.name || "Group",
                 senderId: currentProfile.id,
                 title: `Kick Request · ${grp.name || "Group"}`,
-                preview: `${currentProfile.display_name || "Moderator"} asked to remove ${targetName}: "${reason}"`
+                preview: getAppLang() === "id" ? `${currentProfile.display_name || "Moderator"} meminta mengeluarkan ${targetName}: "${reason}"` : `${currentProfile.display_name || "Moderator"} asked to remove ${targetName}: "${reason}"`
               });
             }
             modalReturnHandler = null;
             openGroupInfoModal({ silent: true });
           } catch (err) {
-            if ($("kickRequestError")) $("kickRequestError").textContent = err.message || "Failed to send kick request.";
+            if ($("kickRequestError")) $("kickRequestError").textContent = err.message || (getAppLang() === "id" ? "Gagal mengirim permintaan keluarkan." : "Failed to send kick request.");
             submitBtn.disabled = false;
           }
         });
@@ -9435,7 +9977,7 @@ async function openGroupInfoModal(options = {}) {
         btn.disabled = true;
         try {
           const r = await callFriendsApi("respond_kick_request", { groupId, requestId, decision });
-          if (!r?.success) throw new Error(r?.error || "Failed to process kick request.");
+          if (!r?.success) throw new Error(r?.error || (getAppLang() === "id" ? "Gagal memproses permintaan keluarkan." : "Failed to process kick request."));
           if (decision === "approve" && r.targetId) {
             const targetMemInfo = members.find((m) => m.id === r.targetId);
             const targetMemName = (targetMemInfo?.display_name || "").trim() || "a member";
@@ -9445,8 +9987,8 @@ async function openGroupInfoModal(options = {}) {
               chatId: groupId,
               groupName: grp.name || "Group",
               senderId: currentProfile.id,
-              title: "Removed from Group",
-              preview: `You were removed from ${grp.name || "Group"}`
+              title: getAppLang() === "id" ? "Dikeluarkan dari Grup" : "Removed from Group",
+              preview: getAppLang() === "id" ? `Kamu dikeluarkan dari ${grp.name || "Grup"}` : `You were removed from ${grp.name || "Group"}`
             });
             const remainingIds = members.map((m) => m.id).filter((id) => id && id !== currentProfile.id && id !== r.targetId);
             if (remainingIds.length > 0) {
@@ -9457,14 +9999,14 @@ async function openGroupInfoModal(options = {}) {
                 groupName: grp.name || "Group",
                 senderId: currentProfile.id,
                 title: grp.name || "Group",
-                preview: `${currentProfile.display_name || "Admin"} approved request to remove ${targetMemName}`
+                preview: getAppLang() === "id" ? `${currentProfile.display_name || "Admin"} menyetujui permintaan mengeluarkan ${targetMemName}` : `${currentProfile.display_name || "Admin"} approved request to remove ${targetMemName}`
               });
             }
             refreshFriendsOverview();
           }
           openGroupInfoModal({ silent: true });
         } catch (err) {
-          if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || "Failed to process kick request.";
+          if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || (getAppLang() === "id" ? "Gagal memproses permintaan keluarkan." : "Failed to process kick request.");
           btn.disabled = false;
         }
       });
@@ -9498,27 +10040,27 @@ async function openGroupInfoModal(options = {}) {
           $("appModal").classList.add("is-fullpage");
           setGroupInfoBusy(true, "Removing member...");
           const r = await callFriendsApi("remove_group_member", { groupId, targetId });
-          if (!r?.success) throw new Error(r?.error || "Failed to remove member.");
+          if (!r?.success) throw new Error(r?.error || (getAppLang() === "id" ? "Gagal mengeluarkan anggota." : "Failed to remove member."));
           sendUserInboxPing([targetId], {
             mode: "group_event",
             eventType: "kicked",
             chatId: groupId,
             groupName: grp.name || "Group",
             senderId: currentProfile.id,
-            title: "Removed from Group",
-            preview: `You were removed from ${grp.name || "Group"}`
+            title: getAppLang() === "id" ? "Dikeluarkan dari Grup" : "Removed from Group",
+            preview: getAppLang() === "id" ? `Kamu dikeluarkan dari ${grp.name || "Grup"}` : `You were removed from ${grp.name || "Group"}`
           });
           refreshFriendsOverview();
           await openGroupInfoModal({ silent: true });
         } catch (err) {
           setGroupInfoBusy(false);
-          if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || "Failed to remove member.";
+          if ($("groupInfoStatus")) $("groupInfoStatus").textContent = err.message || (getAppLang() === "id" ? "Gagal mengeluarkan anggota." : "Failed to remove member.");
           btn.disabled = false;
         }
       });
     });
   } catch (err) {
-    $("modalBody").innerHTML = `<p>${escapeHtmlText(err.message || "Failed to load group info.")}</p>`;
+    $("modalBody").innerHTML = `<p>${escapeHtmlText(err.message || (getAppLang() === "id" ? "Gagal memuat info grup." : "Failed to load group info."))}</p>`;
   }
 }
 
@@ -9535,13 +10077,13 @@ async function leaveActiveGroup() {
   setChatNotice("Leaving group...", 0);
   try {
     const res = await callFriendsApi("leave_group", { groupId });
-    if (!res?.success) throw new Error(res?.error || "Failed to leave group.");
+    if (!res?.success) throw new Error(res?.error || (getAppLang() === "id" ? "Gagal keluar dari grup." : "Failed to leave group."));
     deleteGroupRoomCaches(groupId);
     await refreshFriendsOverview();
     handleChatBackToHub();
     renderFriendsScreenList();
   } catch (err) {
-    setChatNotice(err.message || "Failed to leave group.", 4000);
+    setChatNotice(err.message || (getAppLang() === "id" ? "Gagal keluar dari grup." : "Failed to leave group."), 4000);
   }
 }
 
@@ -9603,7 +10145,7 @@ async function loadVideoIntoCard(message, viewBox, headerBtn) {
   if (headerBtn) {
     headerBtn.disabled = true;
   }
-  viewBox.textContent = "Opening video...";
+  viewBox.textContent = (getAppLang() === "id" ? "Membuka video..." : "Opening video...");
 
   try {
     let resolvedVideoUrl = inlineVideoUrl;
@@ -9618,7 +10160,7 @@ async function loadVideoIntoCard(message, viewBox, headerBtn) {
       if (conversationId !== currentConversation) return;
 
       if (!result.success || !result.videoUrl) {
-        throw new Error(result.message || "Unable to load video.");
+        throw new Error(result.message || (getAppLang() === "id" ? "Tidak dapat memuat video." : "Unable to load video."));
       }
       resolvedVideoUrl = result.videoUrl;
     }
@@ -9675,7 +10217,7 @@ async function loadVideoIntoCard(message, viewBox, headerBtn) {
       viewBox.innerHTML = "";
       const errDiv = document.createElement("div");
       errDiv.className = "video-message-error";
-      errDiv.textContent = "Failed to play video.";
+      errDiv.textContent = (getAppLang() === "id" ? "Gagal memutar video." : "Failed to play video.");
       viewBox.appendChild(errDiv);
     });
 
@@ -9688,7 +10230,7 @@ async function loadVideoIntoCard(message, viewBox, headerBtn) {
   } catch (error) {
     closeOpenedVideoCard(card, headerBtn);
     setChatNotice(
-      "Unable to open video: " + (error.message || "An error occurred."),
+      "Unable to open video: " + (error.message || (getAppLang() === "id" ? "Terjadi kesalahan." : "An error occurred.")),
       4500
     );
   }
@@ -9883,7 +10425,7 @@ async function openReceivedPhoto(message, card, button) {
     return;
   }
 
-  view.textContent = "Opening photo...";
+  view.textContent = (getAppLang() === "id" ? "Membuka foto..." : "Opening photo...");
 
   try {
     let resolvedPhotoUrl = inlinePhotoUrl;
@@ -9903,7 +10445,7 @@ async function openReceivedPhoto(message, card, button) {
 
       if (!result.success || !result.photoUrl) {
         throw new Error(
-          result.message || "Unable to open photo."
+          result.message || (getAppLang() === "id" ? "Tidak dapat membuka foto." : "Unable to open photo.")
         );
       }
       resolvedPhotoUrl = result.photoUrl;
@@ -9933,7 +10475,7 @@ async function openReceivedPhoto(message, card, button) {
       image.remove();
       const errEl = document.createElement("div");
       errEl.className = "photo-expired";
-      errEl.textContent = "Failed to load photo.";
+      errEl.textContent = (getAppLang() === "id" ? "Gagal memuat foto." : "Failed to load photo.");
       view.appendChild(errEl);
     });
 
@@ -9953,7 +10495,7 @@ async function openReceivedPhoto(message, card, button) {
     }
 
     setChatNotice(
-      "Unable to open photo: " + (error.message || "An error occurred."),
+      "Unable to open photo: " + (error.message || (getAppLang() === "id" ? "Terjadi kesalahan." : "An error occurred.")),
       4500
     );
   }
@@ -9967,7 +10509,7 @@ async function finishCancelSearch() {
   if (cancelPromise) return cancelPromise;
 
   if (!token) {
-    throw new Error("Session token is not available yet.");
+    throw new Error((getAppLang() === "id" ? "Token sesi belum tersedia." : "Session token is not available yet."));
   }
 
   cancelPromise = (async () => {
@@ -10022,7 +10564,7 @@ async function cancelSearch() {
     await finishCancelSearch();
   } catch (error) {
     if (cancelBtn) cancelBtn.disabled = false;
-    setHomeStatus(""); showModal("Cancel Failed", `<p>${escapeHtmlText(error.message || "Unable to cancel search.")}</p>`, [{ label: "OK", value: true, className: "primary" }]);
+    setHomeStatus(""); showModal("Cancel Failed", `<p>${escapeHtmlText(error.message || (getAppLang() === "id" ? "Tidak dapat membatalkan pencarian." : "Unable to cancel search."))}</p>`, [{ label: "OK", value: true, className: "primary" }]);
     cancelRequested = false;
   }
 }
@@ -10069,7 +10611,7 @@ async function startSearch() {
       return;
     }
 
-    setSearchStatusText("Looking for someone...");
+    setSearchStatusText((getAppLang() === "id" ? "Mencari seseorang..." : "Looking for someone..."));
 
     searchRequestPromise = callFunction(
       "find-partner",
@@ -10110,7 +10652,7 @@ async function startSearch() {
         }
       } catch (cancelError) {
         setSearchingUI(false);
-        setHomeStatus(""); showModal("Cancel Failed", `<p>${escapeHtmlText(cancelError.message || "Unable to cancel search.")}</p>`, [{ label: "OK", value: true, className: "primary" }]);
+        setHomeStatus(""); showModal("Cancel Failed", `<p>${escapeHtmlText(cancelError.message || (getAppLang() === "id" ? "Tidak dapat membatalkan pencarian." : "Unable to cancel search."))}</p>`, [{ label: "OK", value: true, className: "primary" }]);
       }
 
       return;
@@ -10118,7 +10660,7 @@ async function startSearch() {
 
     setSearchingUI(false);
 
-    setHomeStatus(""); showModal("Something Went Wrong", `<p>${escapeHtmlText(error.message || "Please try again.")}</p>`, [{ label: "OK", value: true, className: "primary" }]);
+    setHomeStatus(""); showModal("Something Went Wrong", `<p>${escapeHtmlText(error.message || (getAppLang() === "id" ? "Silakan coba lagi." : "Please try again."))}</p>`, [{ label: "OK", value: true, className: "primary" }]);
   }
 }
 
@@ -10328,7 +10870,7 @@ function syncPinChatButtonUI() {
   const pinKey = getActiveChatPinKey();
   if (btn) btn.hidden = !pinKey;
   if (label && pinKey) {
-    label.textContent = isChatPinned(pinKey) ? "Unpin chat" : "Pin chat";
+    label.textContent = isChatPinned(pinKey) ? (getAppLang() === "id" ? "Lepas sematan" : "Unpin chat") : (getAppLang() === "id" ? "Sematkan chat" : "Pin chat");
   }
 }
 
@@ -10470,9 +11012,14 @@ async function deleteMessageFromChat(message, action) {
           else lastErr = delErr.message || lastErr;
         }
         if (!deletedOnServer) {
-          throw new Error(lastErr || "Failed to delete message on server. Make sure global-chat is deployed.");
+          throw new Error(lastErr || (getAppLang() === "id" ? "Gagal menghapus pesan di server." : "Failed to delete message on server. Make sure global-chat is deployed."));
         }
         addGlobalHiddenMessageId(message.id);
+        if (isGlobalMessagePromoted(message.id)) {
+          callFriendsApi("unpromote_global_message", { messageId: message.id }).catch(() => null);
+          globalPromotedMessagesCache = globalPromotedMessagesCache.filter((it) => String(it.message_id) !== String(message.id));
+          renderGlobalPromotedMessages();
+        }
         if (globalChannel && globalRealtimeReady) {
           try {
             await globalChannel.send({
@@ -10493,7 +11040,7 @@ async function deleteMessageFromChat(message, action) {
         2600
       );
     } catch (error) {
-      setChatNotice(error.message || "Failed to delete message.", 4000);
+      setChatNotice(error.message || (getAppLang() === "id" ? "Gagal menghapus pesan." : "Failed to delete message."), 4000);
     }
     return;
   }
@@ -10527,7 +11074,7 @@ async function deleteMessageFromChat(message, action) {
         2600
       );
     } catch (error) {
-      setChatNotice(error.message || "Failed to delete message.", 4000);
+      setChatNotice(error.message || (getAppLang() === "id" ? "Gagal menghapus pesan." : "Failed to delete message."), 4000);
     }
     return;
   }
@@ -10561,7 +11108,7 @@ async function deleteMessageFromChat(message, action) {
         2600
       );
     } catch (error) {
-      setChatNotice(error.message || "Failed to delete message.", 4000);
+      setChatNotice(error.message || (getAppLang() === "id" ? "Gagal menghapus pesan." : "Failed to delete message."), 4000);
     }
     return;
   }
@@ -10580,7 +11127,7 @@ async function deleteMessageFromChat(message, action) {
 
     if (!result.success) {
       throw new Error(
-        result.message || "Failed to delete message."
+        result.message || (getAppLang() === "id" ? "Gagal menghapus pesan." : "Failed to delete message.")
       );
     }
 
@@ -10615,7 +11162,7 @@ async function deleteMessageFromChat(message, action) {
     );
 
   } catch (error) {
-    setChatNotice(error.message || "Failed to delete message.", 4000);
+    setChatNotice(error.message || (getAppLang() === "id" ? "Gagal menghapus pesan." : "Failed to delete message."), 4000);
   }
 }
 
@@ -10755,7 +11302,25 @@ function addMessage(message, options = {}) {
 
   contextMenu.append(
     replyOption,
-    reactOption,
+    reactOption
+  );
+
+  if (activeChatMode === "global" && message.isMine && (!message.message_type || message.message_type === "text") && String(message.text || message.content || "").trim()) {
+    const promoteOption = document.createElement("button");
+    promoteOption.type = "button";
+    promoteOption.className = "message-context-option";
+    const isProm = isGlobalMessagePromoted(message.id);
+    promoteOption.innerHTML = `<span class="context-option-label"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span>${isProm ? t("global_unpromote_msg") : t("global_promote_msg")}</span></span>`;
+    promoteOption.addEventListener("click", (event) => {
+      event.stopPropagation();
+      contextMenu.style.display = "none";
+      item.classList.remove("menu-open");
+      togglePromoteGlobalMessage(message);
+    });
+    contextMenu.appendChild(promoteOption);
+  }
+
+  contextMenu.append(
     deleteOption,
     deleteSubmenu
   );
@@ -10899,7 +11464,7 @@ function addMessage(message, options = {}) {
 
       const lbl = document.createElement("span");
       lbl.className = "story-reply-card-label";
-      lbl.textContent = "Replied to story";
+      lbl.textContent = (getAppLang() === "id" ? "Membalas cerita" : "Replied to story");
       previewCard.appendChild(lbl);
 
       const frame = document.createElement("div");
@@ -11107,7 +11672,7 @@ async function loadMessages(options = {}) {
 
   if (!result.success) {
     throw new Error(
-      result.message || result.error || "Failed to load messages."
+      result.message || result.error || (getAppLang() === "id" ? "Gagal memuat pesan." : "Failed to load messages.")
     );
   }
 
@@ -11888,7 +12453,7 @@ function startRandomChatBackgroundWatcher() {
           const pName = (partnerProfile?.display_name || "").trim() || "Stranger";
           showIncomingMessageToast({
             title: `${pName} (Random Chat)`,
-            preview: makeOverviewPreview(latest.content, latest.message_type) || "New message",
+            preview: makeOverviewPreview(latest.content, latest.message_type) || (getAppLang() === "id" ? "Pesan baru" : "New message"),
             mode: "random",
             chatId: watchConvId,
             createdAt: latest.created_at
@@ -12076,7 +12641,7 @@ function subscribeRealtime() {
 
       if (status === "SUBSCRIBED") {
         realtimeReady = true;
-        $("chatStatus").textContent = "Connected";
+        $("chatStatus").textContent = (getAppLang() === "id" ? "Terhubung" : "Connected");
         if (currentProfile && channel?.track) {
           try {
             await channel.track({
@@ -12166,7 +12731,7 @@ function configureChatHeaderUI(mode, customTitle = "", customAvatarUrl = null, c
   }
   if ($("chatBrandTitle")) {
     $("chatBrandTitle").textContent = isDM
-      ? (customTitle || (isGroup ? "Group" : "Friend"))
+      ? (customTitle || (isGroup ? (getAppLang() === "id" ? "Grup" : "Group") : (getAppLang() === "id" ? "Teman" : "Friend")))
       : isGlobal
       ? "STRANGER GLOBAL"
       : "STRANGER";
@@ -12444,7 +13009,7 @@ function notifyGlobalTagRow(row) {
     notifiedGlobalTagIds.add(String(row.id));
   }
   const senderLabel = (row.sender_name || "").trim() || "Someone";
-  const previewText = makeOverviewPreview(row.content, row.message_type) || "Tagged your message";
+  const previewText = makeOverviewPreview(row.content, row.message_type) || (getAppLang() === "id" ? "Menandai pesanmu" : "Tagged your message");
   showIncomingMessageToast({
     title: `${senderLabel} tagged you in Global`,
     preview: previewText,
@@ -12758,7 +13323,7 @@ async function subscribeGlobalChannel() {
       }
     } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
       globalRealtimeReady = false;
-      $("chatStatus").textContent = "Reconnecting...";
+      $("chatStatus").textContent = (getAppLang() === "id" ? "Menghubungkan ulang..." : "Reconnecting...");
       if (!globalReconnectTimer && activeChatMode === "global") {
         globalReconnectTimer = setTimeout(() => {
           globalReconnectTimer = null;
@@ -12771,7 +13336,7 @@ async function subscribeGlobalChannel() {
   });
 }
 
-async function openGlobalChat() {
+async function openGlobalChat(jumpToMessageId = null) {
   if (!currentProfile) {
     showScreen("authScreen");
     return;
@@ -12809,7 +13374,7 @@ async function openGlobalChat() {
 
   pendingGlobalBroadcasts = [];
   showScreen("chatScreen");
-  $("chatStatus").textContent = "Connecting...";
+  $("chatStatus").textContent = (getAppLang() === "id" ? "Menghubungkan..." : "Connecting...");
 
   const [loadedFromDb] = await Promise.all([
     loadGlobalMessagesFromDb(),
@@ -12824,7 +13389,35 @@ async function openGlobalChat() {
       });
     }
   }
-  scrollMessagesToBottomSettled($("messages"));
+  const targetJumpId = (typeof jumpToMessageId === "string" || typeof jumpToMessageId === "number") ? String(jumpToMessageId).trim() : "";
+  if (targetJumpId) {
+    if (typeof addSeenId === "function" && typeof GLOBAL_MENTION_SEEN_KEY !== "undefined") {
+      addSeenId(GLOBAL_MENTION_SEEN_KEY, targetJumpId);
+    }
+    const targetEl = document.querySelector(`[data-message-id="${CSS.escape(targetJumpId)}"]`);
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: "auto", block: "center" });
+      if (targetEl._highlightTimer) clearTimeout(targetEl._highlightTimer);
+      targetEl.classList.add("no-reanimate");
+      targetEl.classList.remove("message-highlight");
+      void targetEl.offsetWidth;
+      targetEl.classList.add("message-highlight");
+      targetEl._highlightTimer = setTimeout(() => {
+        targetEl.classList.remove("message-highlight");
+        targetEl._highlightTimer = null;
+      }, 2200);
+    } else {
+      scrollMessagesToBottomSettled($("messages"));
+      setChatNotice(
+        getAppLang() === "id"
+          ? "Pesan asli tidak ditemukan di riwayat terbaru."
+          : "Original message was not found in recent history.",
+        3200
+      );
+    }
+  } else {
+    scrollMessagesToBottomSettled($("messages"));
+  }
   syncGlobalMentionJumpButton();
 
   if (globalDbAvailable) {
@@ -12938,7 +13531,7 @@ async function sendGlobalMessage() {
 
     if (!sentViaRealtime && !sentViaDb && pendingGlobalBroadcasts.length === 0) {
       subscribeGlobalChannel();
-      throw new Error("Global Chat is reconnecting. Please try sending again.");
+      throw new Error((getAppLang() === "id" ? "Chat Global sedang menghubungkan ulang. Coba kirim lagi." : "Global Chat is reconnecting. Please try sending again."));
     }
 
     recordMyGlobalMessageId(msgId);
@@ -12964,7 +13557,7 @@ async function sendGlobalMessage() {
     closeStrangerKeyboard();
     clearChatNotice();
   } catch (error) {
-    setChatNotice(error.message || "Failed to send message.", 3500);
+    setChatNotice(error.message || (getAppLang() === "id" ? "Gagal mengirim pesan." : "Failed to send message."), 3500);
   } finally {
     sending = false;
     $("sendBtn").disabled = false;
@@ -12999,7 +13592,7 @@ window.addEventListener("online", () => {
 
 async function callFriendsApi(action, extra = {}) {
   if (!currentProfile?.id) {
-    throw new Error("Please sign in first.");
+    throw new Error((getAppLang() === "id" ? "Silakan masuk terlebih dahulu." : "Please sign in first."));
   }
   return await callFunction("friends-api", {
     action,
@@ -13274,7 +13867,7 @@ async function refreshFriendsOverview() {
             const actualSenderId = f.lastSenderId || f.last_sender_id || "";
             if (actualSenderId && currentProfile?.id && String(actualSenderId) === String(currentProfile.id)) continue;
             const sr = parseStoryReplyPayload(f.lastMessage);
-            const preview = sr ? ("Replied to story: " + (sr.text || "")) : (f.lastMessage || "New message");
+            const preview = sr ? ("Replied to story: " + (sr.text || "")) : (f.lastMessage || (getAppLang() === "id" ? "Pesan baru" : "New message"));
             const senderDisplay = (f.profile?.display_name || "").trim() || f.id || "Friend";
             showIncomingMessageToast({
               title: senderDisplay,
@@ -13293,7 +13886,7 @@ async function refreshFriendsOverview() {
           if (!isInitial && ts > (knownChatTimestamps.get(key) || 0) && isGroupUnread(g)) {
             const senderMem = (g.members || []).find((m) => m.id === g.lastSenderId);
             let senderLabel = (senderMem?.display_name || "").trim();
-            let previewText = g.lastMessage || "New message";
+            let previewText = g.lastMessage || (getAppLang() === "id" ? "Pesan baru" : "New message");
             const colonIdx = previewText.indexOf(": ");
             if (colonIdx > 0 && colonIdx <= 32) {
               if (!senderLabel) senderLabel = previewText.slice(0, colonIdx).trim();
@@ -13302,7 +13895,7 @@ async function refreshFriendsOverview() {
             const toastTitle = senderLabel ? `${g.name || "Group"} · ${senderLabel}` : (g.name || "Group");
             showIncomingMessageToast({
               title: toastTitle,
-              preview: previewText || "New message",
+              preview: previewText || (getAppLang() === "id" ? "Pesan baru" : "New message"),
               mode: "group",
               chatId: g.id,
               senderId: g.lastSenderId,
@@ -13385,12 +13978,13 @@ function closeUserProfileScreen() {
   }
   if (typeof ret === "function") {
     ret();
-    try {
-      const wasHandling = isHandlingPopstate;
-      isHandlingPopstate = false;
-      pushBackSentinel("appModal");
-      isHandlingPopstate = wasHandling;
-    } catch {}
+    // Only push a sentinel when returning via UI button (not during popstate),
+    // because popstate already landed naturally on the kept "appModal" history entry.
+    if (!isHandlingPopstate) {
+      try {
+        pushBackSentinel("appModal");
+      } catch {}
+    }
   }
 }
 
@@ -13436,7 +14030,7 @@ async function openUserMiniProfile(targetId, fallbackName = "Stranger", fallback
     modalReturnHandler = null;
   }
   if ($("appModal") && !$("appModal").hidden) {
-    closeModal(null, { skipPopHistory: true });
+    closeModal(null, { keepSentinel: Boolean(userProfileReturnHandler), skipPopHistory: true });
   }
 
   let prof = {
@@ -13489,36 +14083,39 @@ async function openUserMiniProfile(targetId, fallbackName = "Stranger", fallback
   let followActionSeq = 0;
 
   const syncFollowUI = () => {
+    const isId = getAppLang() === "id";
     const followBtn = $("userProfFollowBtn");
     const msgBtn = $("userProfMsgBtn");
     const badgeEl = $("userProfRelBadge");
     if (isMutualTarget) {
       if (followBtn) {
         followBtn.className = "sp-action-pill-btn is-secondary";
-        followBtn.innerHTML = `${ICON_USER_MINUS_SVG}<span>Following</span>`;
-        followBtn.setAttribute("aria-label", "Unfollow");
-        followBtn.title = "Unfollow";
+        followBtn.innerHTML = `${ICON_USER_MINUS_SVG}<span>${isId ? "Mengikuti" : "Following"}</span>`;
+        followBtn.setAttribute("aria-label", isId ? "Berhenti ikuti" : "Unfollow");
+        followBtn.title = isId ? "Berhenti ikuti" : "Unfollow";
       }
       if (msgBtn) msgBtn.hidden = false;
       if (badgeEl) {
-        badgeEl.textContent = "Mutual";
+        badgeEl.textContent = isId ? "Saling ikuti" : "Mutual";
         badgeEl.hidden = false;
       }
     } else if (isFollowingTarget) {
       if (followBtn) {
         followBtn.className = "sp-action-pill-btn is-secondary is-full";
-        followBtn.innerHTML = `${ICON_USER_MINUS_SVG}<span>Following</span>`;
-        followBtn.setAttribute("aria-label", "Unfollow");
-        followBtn.title = "Unfollow";
+        followBtn.innerHTML = `${ICON_USER_MINUS_SVG}<span>${isId ? "Mengikuti" : "Following"}</span>`;
+        followBtn.setAttribute("aria-label", isId ? "Berhenti ikuti" : "Unfollow");
+        followBtn.title = isId ? "Berhenti ikuti" : "Unfollow";
       }
       if (msgBtn) msgBtn.hidden = true;
       if (badgeEl) {
-        badgeEl.textContent = "Following";
+        badgeEl.textContent = isId ? "Mengikuti" : "Following";
         badgeEl.hidden = false;
       }
     } else {
       if (followBtn) {
-        const label = followsMe ? "Follow Back" : "Follow";
+        const label = followsMe
+          ? (isId ? "Ikuti Balik" : "Follow Back")
+          : (isId ? "Ikuti" : "Follow");
         followBtn.className = "sp-action-pill-btn is-primary is-full";
         followBtn.innerHTML = `${ICON_USER_PLUS_SVG}<span>${label}</span>`;
         followBtn.setAttribute("aria-label", label);
@@ -13526,7 +14123,7 @@ async function openUserMiniProfile(targetId, fallbackName = "Stranger", fallback
       }
       if (msgBtn) msgBtn.hidden = true;
       if (badgeEl) {
-        badgeEl.textContent = followsMe ? "Follows you" : "";
+        badgeEl.textContent = followsMe ? (isId ? "Mengikutimu" : "Follows you") : "";
         badgeEl.hidden = !followsMe;
       }
     }
@@ -13536,19 +14133,19 @@ async function openUserMiniProfile(targetId, fallbackName = "Stranger", fallback
 
   const blockBtn = $("userProfileBlockBtn");
   const blockLabel = $("userProfileBlockLabel");
-  if (blockLabel) blockLabel.textContent = isUserBlocked(cleanId) ? "Unblock" : "Block";
+  if (blockLabel) blockLabel.textContent = isUserBlocked(cleanId) ? (getAppLang() === "id" ? "Buka Blokir" : "Unblock") : (getAppLang() === "id" ? "Blokir" : "Block");
   if (blockBtn) {
     blockBtn.onclick = () => {
       const details = $("userProfileMenuDetails");
       if (details) details.open = false;
       if (isUserBlocked(cleanId)) {
         unblockUser(cleanId);
-        if (blockLabel) blockLabel.textContent = "Block";
-        if ($("userProfStatus")) $("userProfStatus").textContent = "User unblocked.";
+        if (blockLabel) blockLabel.textContent = getAppLang() === "id" ? "Blokir" : "Block";
+        if ($("userProfStatus")) $("userProfStatus").textContent = (getAppLang() === "id" ? "Blokir pengguna dibuka." : "User unblocked.");
       } else {
         blockUser(cleanId, prof.display_name);
-        if (blockLabel) blockLabel.textContent = "Unblock";
-        if ($("userProfStatus")) $("userProfStatus").textContent = "User blocked.";
+        if (blockLabel) blockLabel.textContent = getAppLang() === "id" ? "Buka Blokir" : "Unblock";
+        if ($("userProfStatus")) $("userProfStatus").textContent = (getAppLang() === "id" ? "Pengguna diblokir." : "User blocked.");
       }
     };
   }
@@ -13627,10 +14224,10 @@ async function openUserMiniProfile(targetId, fallbackName = "Stranger", fallback
         syncFollowUI();
         if ($("userProfStatus")) {
           $("userProfStatus").textContent = wasFollowing
-            ? "Unfollowed."
+            ? (getAppLang() === "id" ? "Berhenti mengikuti." : "Unfollowed.")
             : (res?.isMutual || res?.status === "accepted")
-            ? "Mutual follow! You are now friends."
-            : "Followed!";
+            ? (getAppLang() === "id" ? "Saling mengikuti! Kalian sekarang berteman." : "Mutual follow! You are now friends.")
+            : (getAppLang() === "id" ? "Diikuti!" : "Followed!");
         }
 
         // Refresh overview in background to sync conversationId; only apply if still latest action
@@ -13652,7 +14249,7 @@ async function openUserMiniProfile(targetId, fallbackName = "Stranger", fallback
           syncFollowUI();
         }).catch(() => {});
       } catch (err) {
-        if ($("userProfStatus")) $("userProfStatus").textContent = err.message || "Action failed.";
+        if ($("userProfStatus")) $("userProfStatus").textContent = err.message || (getAppLang() === "id" ? "Tindakan gagal." : "Action failed.");
       } finally {
         userProfFollowInFlight = false;
         followBtn.disabled = false;
@@ -13883,7 +14480,7 @@ function renderFriendsScreenList() {
               const mediaRest = rest === "Video"
                 ? `<span class="chat-media-preview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4V8z"/></svg>Video</span>`
                 : rest === "Photo"
-                ? `<span class="chat-media-preview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>Photo</span>`
+                ? `<span class="chat-media-preview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>${getAppLang() === "id" ? "Foto" : "Photo"}</span>`
                 : rest === "Voice note"
                 ? `<span class="chat-media-preview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>Voice note</span>`
                 : escapeHtmlText(rest);
@@ -13908,7 +14505,7 @@ function renderFriendsScreenList() {
               return `<span class="chat-media-preview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4V8z"/></svg>Video</span>`;
             }
             if (txt === "Photo") {
-              return `<span class="chat-media-preview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>Photo</span>`;
+              return `<span class="chat-media-preview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>${getAppLang() === "id" ? "Foto" : "Photo"}</span>`;
             }
             if (txt === "Voice note") {
               return `<span class="chat-media-preview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>Voice note</span>`;
@@ -13936,13 +14533,13 @@ function renderFriendsScreenList() {
             })();
         const reqBadges = `${reqCount > 0 ? `<span class="group-status-pill is-req">${reqCount} req</span>` : ""}${kickReqCount > 0 ? `<span class="group-status-pill is-kick-req">${kickReqCount} req</span>` : ""}`;
         const statusPill = isKicked
-          ? '<span class="group-status-pill is-kicked">Removed</span>'
+          ? `<span class="group-status-pill is-kicked">${getAppLang() === "id" ? "Dikeluarkan" : "Removed"}</span>`
           : isPendingRejoin
-          ? '<span class="group-status-pill is-pending">Pending</span>'
+          ? `<span class="group-status-pill is-pending">${getAppLang() === "id" ? "Menunggu" : "Pending"}</span>`
           : reqBadges
           ? reqBadges
           : g.isNewlyAdded
-          ? '<span class="group-status-pill is-new">New</span>'
+          ? `<span class="group-status-pill is-new">${getAppLang() === "id" ? "Baru" : "New"}</span>`
           : "";
         return `
         <button type="button" class="friend-list-row${(unread || staffUnreadNum > 0) ? " is-unread" : ""}" data-open-group="${entry.idx}">
@@ -13953,7 +14550,7 @@ function renderFriendsScreenList() {
             </div>
           </div>
           <div class="friend-row-meta">
-            <strong>${escapeHtmlText(g.name || "Group")}<span class="group-badge-pill">GROUP</span>${g.isMuted ? '<span class="friend-row-mute-badge" title="Muted" aria-label="Group muted"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg></span>' : ""}${statusPill}${entry.pinned ? '<span class="friend-row-pin-badge" title="Pinned" aria-label="Pinned"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></span>' : ""}</strong>
+            <strong>${escapeHtmlText(g.name || "Group")}<span class="group-badge-pill">${getAppLang() === "id" ? "GRUP" : "GROUP"}</span>${g.isMuted ? `<span class="friend-row-mute-badge" title="Muted" aria-label="Group muted"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg></span>` : ""}${statusPill}${entry.pinned ? `<span class="friend-row-pin-badge" title="Pinned" aria-label="Pinned"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></span>` : ""}</strong>
             <small>${previewHtml}</small>
           </div>
           <div class="friend-row-right">
@@ -13989,7 +14586,7 @@ function renderFriendsScreenList() {
           return `<span class="chat-media-preview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4V8z"/></svg>Video</span>`;
         }
         if (baseText === "Photo") {
-          return `<span class="chat-media-preview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>Photo</span>`;
+          return `<span class="chat-media-preview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>${getAppLang() === "id" ? "Foto" : "Photo"}</span>`;
         }
         if (baseText === "Voice note") {
           return `<span class="chat-media-preview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>Voice note</span>`;
@@ -14100,7 +14697,7 @@ function renderFriendsScreenList() {
                     await refreshFriendsOverview();
                     renderFriendsScreenList();
                   } catch (err) {
-                    await showModal("Error", `<p>${escapeHtmlText(err.message || "Failed to unfollow.")}</p>`, [{ label: "OK", value: true, className: "primary" }]);
+                    await showModal("Error", `<p>${escapeHtmlText(err.message || (getAppLang() === "id" ? "Gagal berhenti mengikuti." : "Failed to unfollow."))}</p>`, [{ label: "OK", value: true, className: "primary" }]);
                   }
                 }
               }
@@ -14172,7 +14769,7 @@ function renderFriendsScreenList() {
                   if (!confirmed) return;
                   try {
                     const res = await callFriendsApi("leave_group", { groupId });
-                    if (!res?.success) throw new Error(res?.error || "Failed to leave group.");
+                    if (!res?.success) throw new Error(res?.error || (getAppLang() === "id" ? "Gagal keluar dari grup." : "Failed to leave group."));
                     deleteGroupRoomCaches(groupId);
                     if (activeChatMode === "group" && activeGroupChat?.id === groupId) {
                       handleChatBackToHub();
@@ -14180,7 +14777,7 @@ function renderFriendsScreenList() {
                     await refreshFriendsOverview();
                     renderFriendsScreenList();
                   } catch (err) {
-                    await showModal("Error", `<p>${escapeHtmlText(err.message || "Failed to leave group.")}</p>`, [{ label: "OK", value: true, className: "primary" }]);
+                    await showModal("Error", `<p>${escapeHtmlText(err.message || (getAppLang() === "id" ? "Gagal keluar dari grup." : "Failed to leave group."))}</p>`, [{ label: "OK", value: true, className: "primary" }]);
                   }
                 }
               }
@@ -14218,8 +14815,8 @@ function renderFriendsScreenList() {
           <small>${escapeHtmlText(r.senderId)}</small>
         </div>
         <div class="friend-req-actions">
-          <button type="button" class="friend-accept-btn" data-req-accept="${escapeHtmlAttr(r.id)}">Follow Back</button>
-          <button type="button" class="friend-decline-btn" data-req-reject="${escapeHtmlAttr(r.id)}">Remove</button>
+          <button type="button" class="friend-accept-btn" data-req-accept="${escapeHtmlAttr(r.id)}">${getAppLang() === "id" ? "Ikuti Balik" : "Follow Back"}</button>
+          <button type="button" class="friend-decline-btn" data-req-reject="${escapeHtmlAttr(r.id)}">${getAppLang() === "id" ? "Hapus" : "Remove"}</button>
         </div>
       </div>
     `).join("") + "</div>";
@@ -14635,7 +15232,7 @@ async function sendFriendMessage() {
       });
     }
     if (targetFriendId && targetConvId) {
-      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? "Voice note" : (parseStoryReplyPayload(msgObj.content)?.text || msgObj.content || "New message");
+      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? (getAppLang() === "id" ? "Pesan suara" : (getAppLang() === "id" ? "Pesan suara" : "Voice note")) : (parseStoryReplyPayload(msgObj.content)?.text || msgObj.content || (getAppLang() === "id" ? "Pesan baru" : "New message"));
       sendUserInboxPing([targetFriendId], { mode: "friend", chatId: targetConvId, senderId: currentProfile.id, senderName: (currentProfile.display_name || "").trim() || currentProfile.id || "User", preview: String(pingPrev).slice(0, 80) });
     }
 
@@ -14649,7 +15246,7 @@ async function sendFriendMessage() {
     closeStrangerKeyboard();
     clearChatNotice();
   } catch (err) {
-    setChatNotice(err.message || "Failed to send message.", 3500);
+    setChatNotice(err.message || (getAppLang() === "id" ? "Gagal mengirim pesan." : "Failed to send message."), 3500);
   } finally {
     sending = false;
     $("sendBtn").disabled = false;
@@ -14692,13 +15289,13 @@ async function sendFriendVoiceNote(blob, durationSeconds) {
       });
     }
     if (activeFriendChat?.id) {
-      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? "Voice note" : (parseStoryReplyPayload(msgObj.content)?.text || msgObj.content || "New message");
+      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? (getAppLang() === "id" ? "Pesan suara" : (getAppLang() === "id" ? "Pesan suara" : "Voice note")) : (parseStoryReplyPayload(msgObj.content)?.text || msgObj.content || (getAppLang() === "id" ? "Pesan baru" : "New message"));
       sendUserInboxPing([activeFriendChat.id], { mode: "friend", chatId: activeFriendChat.conversationId, senderId: currentProfile.id, senderName: (currentProfile.display_name || "").trim() || currentProfile.id || "User", preview: String(pingPrev).slice(0, 80) });
     }
     markFriendConversationRead(activeFriendChat.conversationId, msgObj.created_at, true);
     clearChatNotice();
   } catch (err) {
-    setChatNotice(err.message || "Failed to send voice note.", 4000);
+    setChatNotice(err.message || (getAppLang() === "id" ? "Gagal mengirim pesan suara." : "Failed to send voice note."), 4000);
   } finally {
     sendingVoice = false;
   }
@@ -14758,7 +15355,7 @@ async function sendFriendPhoto() {
       });
     }
     if (activeFriendChat?.id) {
-      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? "Voice note" : (parseStoryReplyPayload(msgObj.content)?.text || msgObj.content || "New message");
+      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? (getAppLang() === "id" ? "Pesan suara" : (getAppLang() === "id" ? "Pesan suara" : "Voice note")) : (parseStoryReplyPayload(msgObj.content)?.text || msgObj.content || (getAppLang() === "id" ? "Pesan baru" : "New message"));
       sendUserInboxPing([activeFriendChat.id], { mode: "friend", chatId: activeFriendChat.conversationId, senderId: currentProfile.id, senderName: (currentProfile.display_name || "").trim() || currentProfile.id || "User", preview: String(pingPrev).slice(0, 80) });
     }
     markFriendConversationRead(convId, msgObj.created_at, true);
@@ -14769,7 +15366,7 @@ async function sendFriendPhoto() {
     cancelReply();
     clearChatNotice();
   } catch (err) {
-    setChatNotice(err.message || "Failed to send photo.", 4500);
+    setChatNotice(err.message || (getAppLang() === "id" ? "Gagal mengirim foto." : "Failed to send photo."), 4500);
   } finally {
     sendingPhoto = false;
     $("sendBtn").disabled = false;
@@ -14837,7 +15434,7 @@ async function sendFriendVideo() {
       });
     }
     if (activeFriendChat?.id) {
-      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? "Voice note" : (parseStoryReplyPayload(msgObj.content)?.text || msgObj.content || "New message");
+      const pingPrev = msgObj.message_type === "photo" ? "Photo" : msgObj.message_type === "video" ? "Video" : msgObj.message_type === "voice" ? (getAppLang() === "id" ? "Pesan suara" : (getAppLang() === "id" ? "Pesan suara" : "Voice note")) : (parseStoryReplyPayload(msgObj.content)?.text || msgObj.content || (getAppLang() === "id" ? "Pesan baru" : "New message"));
       sendUserInboxPing([activeFriendChat.id], { mode: "friend", chatId: activeFriendChat.conversationId, senderId: currentProfile.id, senderName: (currentProfile.display_name || "").trim() || currentProfile.id || "User", preview: String(pingPrev).slice(0, 80) });
     }
     markFriendConversationRead(convId, msgObj.created_at, true);
@@ -14848,7 +15445,7 @@ async function sendFriendVideo() {
     cancelReply();
     clearChatNotice();
   } catch (err) {
-    setChatNotice(err.message || "Failed to send video.", 4500);
+    setChatNotice(err.message || (getAppLang() === "id" ? "Gagal mengirim video." : "Failed to send video."), 4500);
   } finally {
     sendingVideo = false;
     $("sendBtn").disabled = false;
@@ -14922,7 +15519,7 @@ async function openChat(id, options = {}) {
 
   showScreen("chatScreen");
 
-  $("chatStatus").textContent = "Connecting...";
+  $("chatStatus").textContent = (getAppLang() === "id" ? "Menghubungkan..." : "Connecting...");
 
   subscribeRealtime();
 
@@ -15043,7 +15640,7 @@ async function sendMessage() {
     }
 
     if (!result.message) {
-      throw new Error("Server did not return the message.");
+      throw new Error((getAppLang() === "id" ? "Server tidak mengembalikan pesan." : "Server did not return the message."));
     }
 
     if (result.message.id) {
@@ -15348,7 +15945,7 @@ async function nextPartner() {
         }
       } catch (cancelError) {
         setSearchingUI(false);
-        setHomeStatus(""); showModal("Cancel Failed", `<p>${escapeHtmlText(cancelError.message || "Unable to cancel search.")}</p>`, [{ label: "OK", value: true, className: "primary" }]);
+        setHomeStatus(""); showModal("Cancel Failed", `<p>${escapeHtmlText(cancelError.message || (getAppLang() === "id" ? "Tidak dapat membatalkan pencarian." : "Unable to cancel search."))}</p>`, [{ label: "OK", value: true, className: "primary" }]);
       }
 
       return;
@@ -15356,7 +15953,7 @@ async function nextPartner() {
 
     setSearchingUI(false);
 
-    setHomeStatus(""); showModal("Search Failed", `<p>${escapeHtmlText(error.message || "Failed to find a partner.")}</p>`, [{ label: "OK", value: true, className: "primary" }]);
+    setHomeStatus(""); showModal("Search Failed", `<p>${escapeHtmlText(error.message || (getAppLang() === "id" ? "Gagal menemukan teman bicara." : "Failed to find a partner."))}</p>`, [{ label: "OK", value: true, className: "primary" }]);
   }
 }
 
@@ -15514,7 +16111,7 @@ $("regAvatarInput")?.addEventListener("change", async () => {
     if ($("regPickAvatarBtn")) $("regPickAvatarBtn").hidden = true;
     }
   } catch (err) {
-    setAuthStatus(err.message || "Failed to process photo.");
+    setAuthStatus(err.message || (getAppLang() === "id" ? "Gagal memproses foto." : "Failed to process photo."));
   }
 });
 
@@ -15529,7 +16126,7 @@ $("copyProfileIdBtn")?.addEventListener("click", async () => {
     await navigator.clipboard?.writeText(currentProfile.id);
     setHomeStatus("");
   } catch {
-    setHomeStatus(`Your ID: ${currentProfile.id}`);
+    setHomeStatus(getAppLang() === "id" ? `ID Kamu: ${currentProfile.id}` : `Your ID: ${currentProfile.id}`);
   }
 });
 
@@ -15729,12 +16326,12 @@ $("addFriendChatBtn")?.addEventListener("click", async () => {
   try {
     const res = await callFriendsApi("follow", { targetId: partnerProfile.id });
     setChatNotice(
-      (res?.isMutual || res?.status === "accepted") ? "Mutual follow! You are now friends." : "Followed!",
+      (res?.isMutual || res?.status === "accepted") ? (getAppLang() === "id" ? "Saling mengikuti! Kalian sekarang berteman." : "Mutual follow! You are now friends.") : (getAppLang() === "id" ? "Diikuti!" : "Followed!"),
       3000
     );
     refreshFriendsOverview();
   } catch (err) {
-    setChatNotice(err.message || "Failed to follow user.", 3500);
+    setChatNotice(err.message || (getAppLang() === "id" ? "Gagal mengikuti pengguna." : "Failed to follow user."), 3500);
   }
 });
 
@@ -15745,7 +16342,7 @@ $("pinChatBtn")?.addEventListener("click", () => {
   const nowPinned = toggleChatPinned(pinKey);
   syncPinChatButtonUI();
   renderFriendsScreenList();
-  setChatNotice(nowPinned ? "Chat pinned to top." : "Chat unpinned.", 2200);
+  setChatNotice(nowPinned ? (getAppLang() === "id" ? "Obrolan disematkan ke atas." : "Chat pinned to top.") : (getAppLang() === "id" ? "Sematan obrolan dilepas." : "Chat unpinned."), 2200);
 });
 
 $("clearFriendChatBtn")?.addEventListener("click", async () => {
@@ -15899,7 +16496,7 @@ function renderContactsScreen() {
   if (!listEl) return;
 
   if (filtered.length === 0) {
-    listEl.innerHTML = `<div class="search-result-empty">${allFriends.length === 0 ? "No contacts yet. Find friends by ID to start chatting!" : "No contacts match your filter."}</div>`;
+    listEl.innerHTML = `<div class="search-result-empty">${allFriends.length === 0 ? "No contacts yet. Find friends by ID to start chatting!" : (getAppLang() === "id" ? "Tidak ada kontak yang cocok." : "No contacts match your filter.")}</div>`;
     return;
   }
 
@@ -15944,7 +16541,7 @@ function renderContactsScreen() {
       const isBlocked = blockBtn?.getAttribute("data-blocked") === "1";
       openRowActionMenu(btn, [
         {
-          label: "Message",
+          label: getAppLang() === "id" ? "Pesan" : "Message",
           icon: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
           onClick: () => chatBtn?.click()
         },
@@ -15954,7 +16551,7 @@ function renderContactsScreen() {
           onClick: () => unfollowBtn?.click()
         },
         {
-          label: isBlocked ? "Unblock" : "Block",
+          label: isBlocked ? (getAppLang() === "id" ? "Buka Blokir" : "Unblock") : (getAppLang() === "id" ? "Blokir" : "Block"),
           danger: !isBlocked,
           icon: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>`,
           onClick: () => blockBtn?.click()
@@ -15992,7 +16589,7 @@ function renderContactsScreen() {
           await refreshFriendsOverview();
           renderContactsScreen();
         } catch (err) {
-          setHomeStatus(err.message || "Failed to unfollow.");
+          setHomeStatus(err.message || (getAppLang() === "id" ? "Gagal berhenti mengikuti." : "Failed to unfollow."));
           btn.disabled = false;
         }
         return;
@@ -16102,7 +16699,7 @@ $("requestRejoinGroupBtn")?.addEventListener("click", async () => {
   rejoinStatusLockUntil = Date.now() + 8000;
   try {
     const r = await callFriendsApi("request_rejoin_group", { groupId: activeGroupChat.id });
-    if (!r?.success) throw new Error(r?.error || "Failed to send request.");
+    if (!r?.success) throw new Error(r?.error || (getAppLang() === "id" ? "Gagal mengirim permintaan." : "Failed to send request."));
     if (r.alreadyActive) {
       rejoinStatusLockUntil = 0;
       activeGroupChat.myStatus = "active";
@@ -16120,13 +16717,13 @@ $("requestRejoinGroupBtn")?.addEventListener("click", async () => {
         chatId: activeGroupChat.id,
         groupName: r.groupName || activeGroupChat.name || "Group",
         senderId: currentProfile?.id,
-        title: "Group Rejoin Request",
-        preview: `${currentProfile?.display_name || "Someone"} requested to rejoin ${r.groupName || "Group"}`
+        title: getAppLang() === "id" ? "Permintaan Gabung Ulang Grup" : "Group Rejoin Request",
+        preview: getAppLang() === "id" ? `${currentProfile?.display_name || "Seseorang"} meminta bergabung kembali ke ${r.groupName || "Grup"}` : `${currentProfile?.display_name || "Someone"} requested to rejoin ${r.groupName || "Group"}`
       });
     }
     refreshFriendsOverview();
   } catch (err) {
-    setChatNotice(err.message || "Failed to send rejoin request.", 3000);
+    setChatNotice(err.message || (getAppLang() === "id" ? "Gagal mengirim permintaan gabung ulang." : "Failed to send rejoin request."), 3000);
     if (btn) {
       btn.disabled = false;
     }
@@ -16140,14 +16737,14 @@ $("cancelRejoinGroupBtn")?.addEventListener("click", async () => {
   rejoinStatusLockUntil = Date.now() + 8000;
   try {
     const r = await callFriendsApi("cancel_rejoin_request", { groupId: activeGroupChat.id });
-    if (!r?.success) throw new Error(r?.error || "Failed to cancel request.");
+    if (!r?.success) throw new Error(r?.error || (getAppLang() === "id" ? "Gagal membatalkan permintaan." : "Failed to cancel request."));
     rejoinStatusLockUntil = Date.now() + 4500;
     activeGroupChat.myStatus = "kicked";
     syncGroupMembershipBar("kicked");
     refreshFriendsOverview();
   } catch (err) {
     rejoinStatusLockUntil = 0;
-    setChatNotice(err.message || "Failed to cancel rejoin request.", 3000);
+    setChatNotice(err.message || (getAppLang() === "id" ? "Gagal membatalkan permintaan gabung ulang." : "Failed to cancel rejoin request."), 3000);
     if (btn) btn.disabled = false;
   }
 });
@@ -16164,7 +16761,7 @@ $("deleteKickedGroupBtn")?.addEventListener("click", async () => {
     await refreshFriendsOverview();
     handleChatBackToHub();
   } catch (err) {
-    setChatNotice(err.message || "Failed to delete group.", 3000);
+    setChatNotice(err.message || (getAppLang() === "id" ? "Gagal menghapus grup." : "Failed to delete group."), 3000);
     if (btn) btn.disabled = false;
   }
 });
@@ -16217,7 +16814,7 @@ $("unfriendChatBtn")?.addEventListener("click", async () => {
     await refreshFriendsOverview();
     handleChatBackToHub();
   } catch (err) {
-    setChatNotice(err.message || "Failed to unfollow.", 3500);
+    setChatNotice(err.message || (getAppLang() === "id" ? "Gagal berhenti mengikuti." : "Failed to unfollow."), 3500);
   }
 });
 
@@ -16379,10 +16976,10 @@ async function enablePushNotifications() {
   if (!isPushSupported()) throw new Error(t("push_unsupported_device"));
   const permission = await Notification.requestPermission();
   if (permission !== "granted") {
-    throw new Error("Notification permission denied");
+    throw new Error((getAppLang() === "id" ? "Izin notifikasi ditolak" : "Notification permission denied"));
   }
   const reg = await getReadyServiceWorker();
-  if (!reg) throw new Error("Service worker unavailable");
+  if (!reg) throw new Error((getAppLang() === "id" ? "Layanan latar belakang tidak tersedia" : "Service worker unavailable"));
 
   let subscription = await reg.pushManager.getSubscription();
   if (!subscription) {
@@ -16497,7 +17094,7 @@ const STORY_DURATION_MS = 5000;
 const STORY_BG_PRESETS = ["#0f172a", "#2563eb", "#059669", "#7c3aed", "#e11d48"];
 
 async function callStoriesApi(action, extra = {}) {
-  if (!currentProfile?.id) throw new Error("Please sign in first.");
+  if (!currentProfile?.id) throw new Error((getAppLang() === "id" ? "Silakan masuk terlebih dahulu." : "Please sign in first."));
   return await callFunction("stories-api", {
     action,
     profileId: currentProfile.id,
@@ -16526,11 +17123,11 @@ async function refreshFriendStories() {
 
 function formatStoryRelativeTime(iso) {
   const diffSec = Math.max(1, Math.floor((Date.now() - (Date.parse(iso || "") || Date.now())) / 1000));
-  if (diffSec < 60) return "Just now";
+  if (diffSec < 60) return getAppLang() === "id" ? "Baru saja" : "Just now";
   const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60) return getAppLang() === "id" ? `${mins} mnt lalu` : `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
-  return `${hrs}h ago`;
+  return getAppLang() === "id" ? `${hrs} jam lalu` : `${hrs}h ago`;
 }
 
 function renderStoriesTray() {
@@ -16642,9 +17239,9 @@ function openAddStoryModal() {
         <div id="storyMediaEmptyPrompt" class="story-full-media-prompt">
           <button id="storyPickMediaBtn" class="story-full-pick-btn" type="button">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            <span id="storyPickMediaLabel">Choose Photo</span>
+            <span id="storyPickMediaLabel">${getAppLang() === "id" ? "Pilih Foto" : "Choose Photo"}</span>
           </button>
-          <small id="storyMediaHint" class="story-full-media-hint">Max 20 MB · Auto-deletes in 24h</small>
+          <small id="storyMediaHint" class="story-full-media-hint">${getAppLang() === "id" ? "Maks 20 MB · Terhapus otomatis dalam 24 jam" : "Max 20 MB · Auto-deletes in 24h"}</small>
         </div>
         <input id="storyMediaCaption" class="story-full-caption-input" type="text" maxlength="160" placeholder="Add a caption...">
       </div>
@@ -16654,7 +17251,7 @@ function openAddStoryModal() {
       <div class="story-full-bottombar">
         <div class="story-full-mode-pills">
           <button type="button" class="story-full-mode-pill is-active" data-story-mode="text">Text</button>
-          <button type="button" class="story-full-mode-pill" data-story-mode="photo">Photo</button>
+          <button type="button" class="story-full-mode-pill" data-story-mode="photo">${getAppLang() === "id" ? "Foto" : "Photo"}</button>
           <button type="button" class="story-full-mode-pill" data-story-mode="video">Video</button>
         </div>
         <button type="button" id="storyComposerPostBtn" class="story-full-share-btn">
@@ -16666,7 +17263,7 @@ function openAddStoryModal() {
   `;
 
   if (modalResolver) closeModal(null);
-  $("modalTitle").textContent = "Add Story";
+  $("modalTitle").textContent = (getAppLang() === "id" ? "Tambah Cerita" : "Add Story");
   $("modalBody").innerHTML = html;
   $("modalActions").innerHTML = "";
   $("appModal").classList.add("is-fullpage", "is-story-composer");
@@ -16708,7 +17305,7 @@ function openAddStoryModal() {
         mediaPanel.hidden = false;
         fileInput.accept = activeMode === "photo" ? "image/*" : "video/*";
         const lblEl = $("storyPickMediaLabel");
-        if (lblEl) lblEl.textContent = activeMode === "photo" ? "Choose Photo" : "Choose Video";
+        if (lblEl) lblEl.textContent = activeMode === "photo" ? (getAppLang() === "id" ? "Pilih Foto" : "Choose Photo") : "Choose Video";
         const emptyPrompt = $("storyMediaEmptyPrompt");
         if (emptyPrompt) emptyPrompt.hidden = false;
         mediaHint.textContent = activeMode === "photo"
@@ -16742,13 +17339,13 @@ function openAddStoryModal() {
         if ($("storyMediaEmptyPrompt")) $("storyMediaEmptyPrompt").hidden = true;
       } else {
         if (file.size > MAX_VIDEO_BYTES) {
-          if (statusEl) statusEl.textContent = "Video limit is 50 MB.";
+          if (statusEl) statusEl.textContent = (getAppLang() === "id" ? "Batas ukuran video 50 MB." : "Video limit is 50 MB.");
           fileInput.value = "";
           return;
         }
         const storyDur = await getVideoDuration(file);
         if (storyDur > MAX_VIDEO_SECONDS) {
-          if (statusEl) statusEl.textContent = "Video duration must be 30 seconds or less.";
+          if (statusEl) statusEl.textContent = (getAppLang() === "id" ? "Durasi video maksimal 30 detik." : "Video duration must be 30 seconds or less.");
           fileInput.value = "";
           return;
         }
@@ -16764,7 +17361,7 @@ function openAddStoryModal() {
         if ($("storyMediaEmptyPrompt")) $("storyMediaEmptyPrompt").hidden = true;
       }
     } catch (err) {
-      if (statusEl) statusEl.textContent = err.message || "Failed to load media.";
+      if (statusEl) statusEl.textContent = err.message || (getAppLang() === "id" ? "Gagal memuat media." : "Failed to load media.");
     }
   });
 
@@ -16776,7 +17373,7 @@ function openAddStoryModal() {
     if (storyType === "text") {
       content = ($("storyTextInput")?.value || "").trim();
       if (!content) {
-        if (statusEl) statusEl.textContent = "Write something for your story.";
+        if (statusEl) statusEl.textContent = (getAppLang() === "id" ? "Tulis sesuatu untuk ceritamu." : "Write something for your story.");
         return;
       }
       const violation = findBlockedContactOrLinkViolation(content);
@@ -16799,7 +17396,7 @@ function openAddStoryModal() {
     }
 
     postBtn.disabled = true;
-    postBtn.textContent = storyType === "video" ? "Uploading video..." : "Sharing...";
+    postBtn.textContent = storyType === "video" ? (getAppLang() === "id" ? "Mengunggah video..." : "Uploading video...") : "Sharing...";
     try {
       if (storyType === "video" && selectedStoryVideoFile) {
         content = await uploadVideoToStorage(selectedStoryVideoFile, "stories");
@@ -16808,7 +17405,7 @@ function openAddStoryModal() {
           selectedStoryVideoObjectUrl = "";
         }
       }
-      postBtn.textContent = "Sharing...";
+      postBtn.textContent = (getAppLang() === "id" ? "Membagikan..." : "Sharing...");
       await callStoriesApi("create_story", {
         storyType,
         content,
@@ -16819,8 +17416,8 @@ function openAddStoryModal() {
       await refreshFriendStories();
     } catch (err) {
       postBtn.disabled = false;
-      postBtn.textContent = "Share Story";
-      if (statusEl) statusEl.textContent = err.message || "Failed to share story.";
+      postBtn.textContent = (getAppLang() === "id" ? "Bagikan Cerita" : "Share Story");
+      if (statusEl) statusEl.textContent = err.message || (getAppLang() === "id" ? "Gagal membagikan cerita." : "Failed to share story.");
     }
   });
 }
@@ -17229,7 +17826,7 @@ $("storyDeleteBtn")?.addEventListener("click", async () => {
     loadingPill = document.createElement("div");
     loadingPill.id = "storyDeleteLoadingPill";
     loadingPill.className = "story-delete-loading-pill";
-    loadingPill.innerHTML = '<span class="story-delete-spinner" aria-hidden="true"></span><span>Deleting story...</span>';
+    loadingPill.innerHTML = `<span class="story-delete-spinner" aria-hidden="true"></span><span>${getAppLang() === "id" ? "Menghapus cerita..." : "Deleting story..."}</span>`;
     viewerOverlay.appendChild(loadingPill);
   }
   if (loadingPill) loadingPill.hidden = false;
@@ -17283,7 +17880,7 @@ $("storyReplyBar")?.addEventListener("submit", async (e) => {
     friendObj = (friendsOverviewCache.friends || []).find((f) => f.id === authorId);
   }
   if (!friendObj?.conversationId) {
-    if (input) input.placeholder = "Mutual follow required to reply.";
+    if (input) input.placeholder = (getAppLang() === "id" ? "Harus saling mengikuti untuk membalas." : "Mutual follow required to reply.");
     return;
   }
 
@@ -17417,7 +18014,7 @@ $("hubSearchForm")?.addEventListener("submit", async (e) => {
     const resultBox = $("searchScreenResult");
     if (!data) {
       if (resultBox) {
-        resultBox.innerHTML = `<div class="search-result-empty">No user found with ID <code>${escapeHtmlText(raw)}</code>.</div>`;
+        resultBox.innerHTML = `<div class="search-result-empty">${getAppLang() === "id" ? `Pengguna dengan ID <code>${escapeHtmlText(raw)}</code> tidak ditemukan.` : `No user found with ID <code>${escapeHtmlText(raw)}</code>.`}</div>`;
       } else {
         await showModal(
           "User Not Found",
@@ -17452,7 +18049,7 @@ $("hubSearchForm")?.addEventListener("submit", async (e) => {
       openUserMiniProfile(data.id, data.display_name, data.avatar_url);
     }
   } catch (err) {
-    setHomeStatus(err.message || "Failed to search ID.");
+    setHomeStatus(err.message || (getAppLang() === "id" ? "Gagal mencari ID." : "Failed to search ID."));
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -17799,11 +18396,24 @@ function syncGlobalMentionJumpButton() {
     } else {
       const seenReplies = getSeenIdSet(GLOBAL_MENTION_SEEN_KEY);
       const replyQueue = [];
+      const containerEl = $("messages");
+      const cRect = containerEl ? containerEl.getBoundingClientRect() : null;
+      const canCheckVis = Boolean(cRect && cRect.height > 40);
       document.querySelectorAll("#messages [data-message-id]").forEach((el) => {
         const mid = el.getAttribute("data-message-id");
         if (!mid || seenReplies.has(mid)) return;
         const row = messageCache.get(mid);
-        if (row && isMessageReplyingToMe(row)) replyQueue.push(mid);
+        if (!row || !isMessageReplyingToMe(row)) return;
+        if (canCheckVis) {
+          const tRect = el.getBoundingClientRect();
+          const isVisible = tRect.height > 0 && tRect.bottom > cRect.top + 8 && tRect.top < cRect.bottom - 8;
+          if (isVisible) {
+            addSeenId(GLOBAL_MENTION_SEEN_KEY, mid);
+            seenReplies.add(mid);
+            return;
+          }
+        }
+        replyQueue.push(mid);
       });
       globalPendingMentionQueue = replyQueue;
       replyBtn.hidden = replyQueue.length === 0;
@@ -17838,6 +18448,16 @@ function syncGlobalMentionJumpButton() {
 }
 
 if (typeof document !== "undefined") {
+  let _mentionScrollTimer = null;
+  document.addEventListener("scroll", (ev) => {
+    if (ev.target?.id !== "messages") return;
+    if (activeChatMode !== "global" && activeChatMode !== "group") return;
+    if (_mentionScrollTimer) return;
+    _mentionScrollTimer = setTimeout(() => {
+      _mentionScrollTimer = null;
+      if (typeof syncGlobalMentionJumpButton === "function") syncGlobalMentionJumpButton();
+    }, 180);
+  }, true);
   document.addEventListener("click", (ev) => {
     const replyBtn = ev.target?.closest?.("#globalMentionJumpBtn");
     if (replyBtn && (activeChatMode === "global" || activeChatMode === "group")) {
@@ -18178,6 +18798,11 @@ const STRANGER_I18N = {
     auth_pw_create_ph: "Create your password",
     auth_bio_ph: "A short note about yourself...",
     story_reply_ph: "Reply to story...",
+    auth_sub_hero: "Find your circle.",
+    match_you: "You",
+    match_looking: "Looking for someone...",
+    crop_zoom: "Zoom",
+    time_just_now: "Just now",
     auth_create_account: "Create Account",
     global_loading: "Loading recent messages...",
     prof_posts: "Posts",
@@ -18209,8 +18834,25 @@ const STRANGER_I18N = {
     hub_resume_desc: "Return to your ongoing 1-on-1 chat",
     global_topic_default: "Random talk",
     global_topic_desc_default: "Mixed or casual topics in the room right now.",
+    global_promoted_title: "Promoted",
+    global_promoted_empty: "No promoted messages yet. Long-press your message in Global Room to promote it.",
+    global_promoted_jump: "Open & reply in Global",
+    global_promote_msg: "Promote message",
+    global_unpromote_msg: "Remove promotion",
+    global_promoted_mine: "Your promotion",
+    global_promoted_others: "From others",
+    global_promoted_remove_btn: "Remove",
+    global_promoted_view_replies: "View replies",
+    global_promoted_hide_replies: "Hide replies",
+    global_promoted_no_replies: "No replies to this message yet.",
+    grp_blocked_words: "Blocked words filter",
+    grp_blocked_words_desc: "Messages containing these words cannot be sent by anyone (including Admin & Mod)",
+    grp_blocked_words_ph: "Type word (comma-separated ok)...",
+    grp_blocked_words_add: "Add",
+    grp_blocked_words_empty: "No blocked words yet.",
+    grp_blocked_word_err: "Message contains a word blocked in this group.",
     match_title: "Finding a Stranger",
-    match_looking: "Looking for someone...",
+    match_looking: (getAppLang() === "id" ? "Mencari seseorang..." : "Looking for someone..."),
     menu_clear_chat: "Clear all chat",
     menu_block_user: "Block user",
     menu_group_info: "Group info",
@@ -18346,6 +18988,11 @@ const STRANGER_I18N = {
     auth_pw_create_ph: "Buat kata sandi",
     auth_bio_ph: "Catatan singkat tentang dirimu...",
     story_reply_ph: "Balas cerita...",
+    auth_sub_hero: "Temukan lingkaranmu.",
+    match_you: "Kamu",
+    match_looking: "Mencari seseorang...",
+    crop_zoom: "Perbesar",
+    time_just_now: "Baru saja",
     auth_create_account: "Buat Akun",
     global_loading: "Memuat pesan terbaru...",
     prof_posts: "Postingan",
@@ -18377,6 +19024,23 @@ const STRANGER_I18N = {
     hub_resume_desc: "Kembali ke obrolan 1-on-1 yang sedang berjalan",
     global_topic_default: "Obrolan santai",
     global_topic_desc_default: "Topik bebas dan santai di ruangan saat ini.",
+    global_promoted_title: "Dipromosikan",
+    global_promoted_empty: "Belum ada pesan promosi. Tekan lama pesanmu di Ruang Global untuk mempromosikannya.",
+    global_promoted_jump: "Buka & balas di Global",
+    global_promote_msg: "Promosikan pesan",
+    global_unpromote_msg: "Batalkan promosi",
+    global_promoted_mine: "Promosi kamu",
+    global_promoted_others: "Dari pengguna lain",
+    global_promoted_remove_btn: "Hapus",
+    global_promoted_view_replies: "Lihat balasan",
+    global_promoted_hide_replies: "Tutup balasan",
+    global_promoted_no_replies: "Belum ada balasan untuk pesan ini.",
+    grp_blocked_words: "Filter kata terlarang",
+    grp_blocked_words_desc: "Pesan yang mengandung kata ini tidak bisa dikirim siapa pun (termasuk Admin & Mod)",
+    grp_blocked_words_ph: "Ketik kata (bisa pisah koma)...",
+    grp_blocked_words_add: "Tambah",
+    grp_blocked_words_empty: "Belum ada kata terlarang.",
+    grp_blocked_word_err: "Pesan mengandung kata yang dilarang di grup ini.",
     match_title: "Mencari Teman Acak",
     match_looking: "Sedang mencari...",
     menu_clear_chat: "Hapus semua chat",
@@ -18500,7 +19164,7 @@ function applyAppLanguage(lang) {
     if (idx === 0) el.textContent = dict.hub_your_story;
   });
   const hubBio = $("hubBioText");
-  if (hubBio && (hubBio.textContent === "No bio yet." || hubBio.textContent === "Belum ada bio.")) {
+  if (hubBio && (hubBio.textContent === (getAppLang() === "id" ? "Belum ada bio." : "No bio yet.") || hubBio.textContent === "Belum ada bio.")) {
     hubBio.textContent = dict.prof_no_bio;
   }
 
