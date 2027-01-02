@@ -3359,7 +3359,7 @@ async function restoreSessionOnLoad() {
       showScreen("authScreen");
       showModal(
         "Account Banned",
-        "<p>Your account has been permanently suspended due to reaching 5 community reports.</p>",
+        "<p>Your account has been suspended by the admin.</p>",
         [{ label: "Close", value: true, className: "primary" }]
       );
       return;
@@ -3370,22 +3370,30 @@ async function restoreSessionOnLoad() {
     showScreen("hubScreen");
     connectAppPresenceChannel();
     const repCount = Number(profile.report_count) || 0;
-    if ((profile.moderation_status === "warned" || repCount >= 3) && repCount < 5) {
+    if ((profile.moderation_status === "warned" || repCount >= 3)) {
       const ackKey = `stranger_warned_ack_${profile.id}`;
       if (localStorage.getItem(ackKey) !== String(repCount)) {
         localStorage.setItem(ackKey, String(repCount));
         showModal(
           "Account Warning",
-          `<p>Your account has received ${repCount} reports. Reaching 5 reports will result in an automatic permanent ban.</p>`,
+          `<p>Your account has received ${repCount} reports. The admin will review these reports and may ban your account.</p>`,
           [{ label: "I Understand", value: true, className: "primary" }]
         );
       }
     }
-  } catch {
+  } catch (err) {
     setActiveProfileIdStorage(null);
     setActiveProfileHashStorage(null);
     closeAuthModal();
     showScreen("authScreen");
+
+    if (String(err?.message || "").includes("account banned")) {
+      showModal(
+        "Account Banned",
+        "<p>Your account has been suspended by the admin.</p>",
+        [{ label: "Close", value: true, className: "primary" }]
+      );
+    }
   }
 }
 
