@@ -1077,7 +1077,6 @@ let globalDbAvailable = null;
 let globalEdgeAvailable = null;
 let globalPollTimer = null;
 let globalReconnectTimer = null;
-let pendingGlobalBroadcasts = [];
 let globalTagWatcherChannel = null;
 let globalTagPollTimer = null;
 let globalUnreadTagCount = 0;
@@ -4102,37 +4101,16 @@ async function sendGlobalVoiceNote(blob, durationSeconds) {
       created_at: createdAt
     };
 
-    let sentViaDb = false;
-    if (globalEdgeAvailable) {
-      try {
-        const res = await callFunction("global-chat", {
-          action: "send",
-          id: msgId,
-          senderId: currentProfile.id,
-          passwordHash: globalPasswordHash(),
-          senderName,
-          senderAvatar: rawAvatar || null,
-          messageType: "voice",
-          content: contentPayload
-        });
-        if (res?.message || res?.success) sentViaDb = true;
-      } catch (e) {
-        console.warn("Global voice edge failed:", e);
-      }
-    }
-    let sentViaRealtime = false;
-    if (globalChannel && globalRealtimeReady && contentPayload.length <= 28000) {
-      const res = await globalChannel.send({
-        type: "broadcast",
-        event: "global_message",
-        payload: messageObj
-      });
-      sentViaRealtime = res === "ok";
-    }
-
-    if (!sentViaDb && !sentViaRealtime) {
-      throw new Error((getAppLang() === "id" ? "Ukuran pesan suara terlalu besar." : "Voice note is too large for live broadcast without DB."));
-    }
+    // Pesan hanya dianggap terkirim kalau sudah diterima server
+    await callFunction("global-chat", {
+      action: "send",
+      id: msgId,
+      senderId: currentProfile.id,
+      passwordHash: globalPasswordHash(),
+      messageType: "voice",
+      content: contentPayload
+    });
+    sendGlobalSync(msgId);
 
     recordMyGlobalMessageId(msgId);
     markGlobalChatSeenNow();
@@ -10760,11 +10738,7 @@ async function deleteMessageFromChat(message, action) {
         }
         if (globalChannel && globalRealtimeReady) {
           try {
-            await globalChannel.send({
-              type: "broadcast",
-              event: "global_delete",
-              payload: { messageId: message.id }
-            });
+            await sendGlobalSync(message.id);
           } catch {}
         }
       } else {
@@ -11849,21 +11823,6 @@ async function setMessageReaction(messageId, emoji) {
         reaction: nextEmoji
       }).catch((err) => console.warn("Global reaction save skipped:", err.message));
     }
-    if (globalChannel && globalRealtimeReady) {
-      try {
-        await globalChannel.send({
-          type: "broadcast",
-          event: "global_reaction",
-          payload: {
-            messageId,
-            userId: currentProfile.id,
-            reaction: nextEmoji
-          }
-        });
-      } catch (err) {
-        console.warn("Global reaction broadcast failed:", err);
-      }
-    }
     return;
   }
 
@@ -12915,6 +12874,31 @@ async function loadGlobalMessagesFromDb() {
   }
 }
 
+async function sendGlobalSync(messageId) {
+  if (!globalChannel || !globalRealtimeReady) return;
+  try {
+    await globalChannel.send({ type: "broadcast", event: "global_sync", payload: { messageId } });
+  } catch {}
+}
+
+let globalSyncTimer = null;
+const pendingGlobalSyncIds = new Map(); // id -> sudah tampil saat sinyal datang
+
+function requestGlobalSync(messageId) {
+  if (!messageId) return;
+  const id = String(messageId);
+  if (!pendingGlobalSyncIds.has(id)) pendingGlobalSyncIds.set(id, knownMessages.has(id));
+  if (globalSyncTimer) return;
+  globalSyncTimer = setTimeout(async () => {
+    globalSyncTimer = null;
+    const items = [...pendingGlobalSyncIds];
+    pendingGlobalSyncIds.clear();
+    // Ambil ulang hanya kalau Realtime database belum menampilkan/menghapusnya
+    const stale = items.some(([key, wasShown]) => knownMessages.has(key) === wasShown);
+    if (stale) await loadGlobalMessagesFromDb();
+  }, 1500);
+}
+
 async function subscribeGlobalChannel() {
   if (activeChatMode !== "global" || !currentProfile) return;
 
@@ -12943,35 +12927,10 @@ async function subscribeGlobalChannel() {
       const onlineCount = Math.max(1, Object.keys(state).length);
       $("chatStatus").textContent = getAppLang() === "id" ? `Terhubung · ${onlineCount} online` : `Connected · ${onlineCount} online`;
     })
-    .on("broadcast", { event: "global_message" }, ({ payload }) => {
-      if (activeChatMode !== "global" || !payload || !payload.id) return;
-      if (payload.sender_id && isUserBlocked(payload.sender_id)) return;
-      if (payload.sender_id && (payload.sender_name || payload.sender_avatar)) {
-        const existing = globalProfileCache.get(payload.sender_id);
-        if (!existing?.fetchedAt) {
-          globalProfileCache.set(payload.sender_id, {
-            display_name: (payload.sender_name || "").trim() || existing?.display_name || "Stranger",
-            avatar_url: existing?.avatar_url || null,
-            fetchedAt: 0
-          });
-        }
-      }
-      addMessage({
-        ...payload,
-        message_type: payload.message_type || "text",
-        isMine: payload.sender_id === currentProfile.id
-      });
-      if (!globalDbAvailable) {
-        saveGlobalMessageToLocalCache(payload);
-      }
-    })
-    .on("broadcast", { event: "global_reaction" }, ({ payload }) => {
-      if (activeChatMode !== "global" || !payload?.messageId || !payload?.userId) return;
-      applyGlobalReactionUpdate(payload.messageId, payload.userId, payload.reaction || null);
-    })
-    .on("broadcast", { event: "global_delete" }, ({ payload }) => {
-      if (activeChatMode !== "global" || !payload?.messageId) return;
-      removeMessageElementFromDom(payload.messageId);
+    // Siaran antar pengguna bisa dipalsukan, jadi isinya tidak dipakai:
+    // hanya sinyal untuk mengambil data asli dari server.
+    .on("broadcast", { event: "global_sync" }, ({ payload }) => {
+      requestGlobalSync(payload?.messageId);
     });
 
   if (globalDbAvailable) {
@@ -12985,11 +12944,7 @@ async function subscribeGlobalChannel() {
         },
         ({ new: row }) => {
           if (activeChatMode !== "global" || !row || !row.id) return;
-          addMessage({
-            ...row,
-            message_type: row.message_type || "text",
-            isMine: row.sender_id === currentProfile.id
-          });
+          renderGlobalMessageRows([row]);
           syncGlobalMentionJumpButton();
         }
       )
@@ -13046,20 +13001,6 @@ async function subscribeGlobalChannel() {
       } catch (err) {
         console.warn("Global presence track gagal:", err);
       }
-      if (pendingGlobalBroadcasts.length > 0) {
-        const queued = pendingGlobalBroadcasts.splice(0, pendingGlobalBroadcasts.length);
-        for (const item of queued) {
-          try {
-            await ch.send({
-              type: "broadcast",
-              event: "global_message",
-              payload: item
-            });
-          } catch (err) {
-            console.warn("Flush global broadcast gagal:", err);
-          }
-        }
-      }
     } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
       globalRealtimeReady = false;
       $("chatStatus").textContent = (getAppLang() === "id" ? "Menghubungkan ulang..." : "Reconnecting...");
@@ -13111,7 +13052,6 @@ async function openGlobalChat(jumpToMessageId = null) {
   applyKeyboardPreference();
   syncSendButtonMode();
 
-  pendingGlobalBroadcasts = [];
   showScreen("chatScreen");
   $("chatStatus").textContent = (getAppLang() === "id" ? "Menghubungkan..." : "Connecting...");
 
@@ -13186,8 +13126,6 @@ async function sendGlobalMessage() {
     : ("g-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8));
 
   const rawAvatar = (currentProfile.avatar_url || "").trim();
-  // Keep Realtime broadcast packet tiny so WebSocket never drops messages;
-  // receivers automatically load full base64 avatars from stranger_profiles & cache.
   const broadcastAvatar = rawAvatar.length <= 4000 ? rawAvatar : null;
   const senderName = (currentProfile.display_name || "").trim() || "Member";
   const createdAt = new Date().toISOString();
@@ -13211,48 +13149,17 @@ async function sendGlobalMessage() {
   };
 
   try {
-    let sentViaRealtime = false;
-    if (globalChannel && globalRealtimeReady) {
-      const res = await globalChannel.send({
-        type: "broadcast",
-        event: "global_message",
-        payload: messageObj
-      });
-      sentViaRealtime = res === "ok";
-    } else if (activeChatMode === "global") {
-      pendingGlobalBroadcasts.push(messageObj);
-      if (!globalChannel) {
-        subscribeGlobalChannel();
-      }
-    }
-
-    let sentViaDb = false;
-    if (globalEdgeAvailable) {
-      try {
-        const edgeRes = await callFunction("global-chat", {
-          action: "send",
-          id: msgId,
-          senderId: currentProfile.id,
-          passwordHash: globalPasswordHash(),
-          senderName,
-          senderAvatar: rawAvatar || null,
-          content,
-          replyToId: replyTarget ? replyTarget.id : null
-        });
-        if (edgeRes?.message || edgeRes?.success) {
-          sentViaDb = true;
-          globalDbAvailable = true;
-        }
-      } catch (edgeErr) {
-        console.warn("Kirim ke Edge Function global-chat gagal:", edgeErr.message);
-        setChatNotice("Failed to save to Global server: " + edgeErr.message, 4500);
-      }
-    }
-
-    if (!sentViaRealtime && !sentViaDb && pendingGlobalBroadcasts.length === 0) {
-      subscribeGlobalChannel();
-      throw new Error((getAppLang() === "id" ? "Chat Global sedang menghubungkan ulang. Coba kirim lagi." : "Global Chat is reconnecting. Please try sending again."));
-    }
+    // Pesan hanya dianggap terkirim kalau sudah diterima server
+    await callFunction("global-chat", {
+      action: "send",
+      id: msgId,
+      senderId: currentProfile.id,
+      passwordHash: globalPasswordHash(),
+      content,
+      replyToId: replyTarget ? replyTarget.id : null
+    });
+    globalDbAvailable = true;
+    sendGlobalSync(msgId);
 
     recordMyGlobalMessageId(msgId);
     markGlobalChatSeenNow();
