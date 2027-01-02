@@ -1831,7 +1831,8 @@ function renderHubProfileUI(profile) {
     $("hubFollowingCount").textContent = String(Number(profile.following_count) || 0);
   }
   if ($("hubLikesCount")) {
-    $("hubLikesCount").textContent = String(Number(profile.likes_count) || 0);
+    const knownLikes = Math.max(Number(profile.likes_count) || 0, Number(window.__strangerMyPostLikes) || 0);
+    $("hubLikesCount").textContent = String(knownLikes);
   }
 
   renderAvatarElement(
@@ -2601,13 +2602,13 @@ async function openEditProfileModal() {
   const cancelBtn = document.createElement("button");
   cancelBtn.type = "button";
   cancelBtn.className = "modal-action-btn";
-  cancelBtn.innerHTML = `<svg class="btn-inline-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span>${getAppLang() === "id" ? "Batal" : "Cancel"}</span>`;
+  cancelBtn.textContent = getAppLang() === "id" ? "Batal" : "Cancel";
   cancelBtn.addEventListener("click", () => closeModal(null));
 
   const saveBtn = document.createElement("button");
   saveBtn.type = "button";
   saveBtn.className = "modal-action-btn primary";
-  saveBtn.innerHTML = `<svg class="btn-inline-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>${getAppLang() === "id" ? "Simpan Perubahan" : "Save Changes"}</span>`;
+  saveBtn.textContent = getAppLang() === "id" ? "Simpan Perubahan" : "Save Changes";
 
   $("modalActions").append(cancelBtn, saveBtn);
 
@@ -3300,6 +3301,7 @@ function escapeHtmlText(str) {
 }
 
 function logoutToAuthScreen() {
+  window.__strangerMyPostLikes = 0;
   disconnectAppPresenceChannel();
   if (friendsOverviewTimer) {
     clearInterval(friendsOverviewTimer);
@@ -6666,6 +6668,12 @@ function switchHubTab(tabName, { skipPush = false } = {}) {
   if ($("chatsFabWrap")) {
     $("chatsFabWrap").hidden = !showChatsFab;
   }
+  if ($("profileFabWrap")) {
+    $("profileFabWrap").hidden = nextTab !== "profile";
+  }
+  if (nextTab === "profile" && currentProfile?.id && typeof loadProfilePosts === "function") {
+    loadProfilePosts(currentProfile.id, $("hubProfileVideoGrid"), { isMine: true });
+  }
   if (!showChatsFab && typeof setChatsFabOpen === "function") {
     setChatsFabOpen(false);
   }
@@ -6936,6 +6944,9 @@ function globalPasswordHash() {
 }
 
 async function callFunction(name, body) {
+  if (name === "posts-api" && body?.profileId) {
+    body = { ...body, passwordHash: globalPasswordHash() };
+  }
   const authSession = await getAuthSession();
 
   const response = await fetch(
@@ -8138,15 +8149,6 @@ async function sendGroupMessage() {
     setChatNotice(violation, 3500);
     return;
   }
-
-  sending = true;
-  $("sendBtn").disabled = true;
-  const groupId = activeGroupChat.id;
-  const replyTarget = replyingTo;
-  const msgId = (typeof crypto !== "undefined" && crypto.randomUUID)
-    ? crypto.randomUUID()
-    : ("gm-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8));
-
   const grpBlockedList = Array.isArray(activeGroupChat?.blockedWords) ? activeGroupChat.blockedWords : [];
   if (grpBlockedList.length > 0 && content) {
     const lowerOut = String(content).toLowerCase();
@@ -8156,6 +8158,14 @@ async function sendGroupMessage() {
       return;
     }
   }
+
+  sending = true;
+  $("sendBtn").disabled = true;
+  const groupId = activeGroupChat.id;
+  const replyTarget = replyingTo;
+  const msgId = (typeof crypto !== "undefined" && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : ("gm-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8));
 
   try {
     const res = await callFriendsApi("send_group_message", {
@@ -13481,7 +13491,8 @@ async function refreshFriendsOverview() {
         if (res.myStats && currentProfile) {
           currentProfile.followers_count = Number(res.myStats.followers_count) || 0;
           currentProfile.following_count = Number(res.myStats.following_count) || 0;
-          currentProfile.likes_count = Number(res.myStats.likes_count) || 0;
+          const serverLikes = Number(res.myStats.likes_count) || 0;
+          currentProfile.likes_count = Math.max(serverLikes, Number(window.__strangerMyPostLikes) || 0);
           if ($("hubFollowersCount")) $("hubFollowersCount").textContent = String(currentProfile.followers_count);
           if ($("hubFollowingCount")) $("hubFollowingCount").textContent = String(currentProfile.following_count);
           if ($("hubLikesCount")) $("hubLikesCount").textContent = String(currentProfile.likes_count);
@@ -13761,6 +13772,13 @@ async function openUserMiniProfile(targetId, fallbackName = "Stranger", fallback
       showGender ? getEffectiveProfileField(prof, "gender") : "",
       showBirthday ? getEffectiveProfileField(prof, "birthday") : ""
     );
+    if (prof?.id && typeof loadProfilePosts === "function") {
+      loadProfilePosts(prof.id, $("userProfVideoGrid"), {
+        isMine: prof.id === currentProfile?.id,
+        authorName: name,
+        authorAvatar: showAvatar ? prof.avatar_url : null
+      });
+    }
   };
 
   paintUserProf();
@@ -14074,6 +14092,9 @@ function renderFriendsScreenList() {
   }
   if ($("chatsFabWrap")) {
     $("chatsFabWrap").hidden = !showFabList;
+  }
+  if ($("profileFabWrap")) {
+    $("profileFabWrap").hidden = activeHubTab !== "profile";
   }
   if (!showFabList && typeof setChatsFabOpen === "function") {
     setChatsFabOpen(false);
@@ -16903,52 +16924,72 @@ function openAddStoryModal() {
   let selectedStoryVideoFile = null;
   let selectedStoryVideoObjectUrl = "";
 
+  const isId = getAppLang() === "id";
   const html = `
-    <div class="story-composer-full">
+    <div class="story-composer-full is-white-composer">
       <div class="story-full-topbar">
-        <div class="story-full-ttl-pill">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          <span>${t("media_24h")}</span>
+        <div class="story-white-title-group">
+          <strong class="story-white-title">${isId ? "Tambah Cerita" : "Create Story"}</strong>
+          <span class="story-full-ttl-pill">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span>${t("media_24h")}</span>
+          </span>
         </div>
         <button type="button" id="storyComposerCloseBtn" class="story-full-close-btn" aria-label="Close">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
 
-      <div id="storyTextPanel" class="story-full-panel">
-        <div id="storyTextStage" class="story-full-text-stage" style="background:${activeBg}">
-          <textarea id="storyTextInput" class="story-full-textarea" maxlength="280" placeholder="Write a story..."></textarea>
-        </div>
-        <div class="story-full-color-row">
-          ${STORY_BG_PRESETS.map((c, i) => `<button type="button" class="story-color-swatch${i === 0 ? " is-active" : ""}" data-story-bg="${c}" style="background:${c}" aria-label="Color ${i + 1}"></button>`).join("")}
-        </div>
+      <div class="story-white-mode-bar">
+        <button type="button" class="story-full-mode-pill is-active" data-story-mode="text">${isId ? "Teks" : "Text"}</button>
+        <button type="button" class="story-full-mode-pill" data-story-mode="photo">${isId ? "Foto" : "Photo"}</button>
+        <button type="button" class="story-full-mode-pill" data-story-mode="video">Video</button>
       </div>
 
-      <div id="storyMediaPanel" class="story-full-panel story-full-media-panel" hidden>
-        <input id="storyMediaFileInput" type="file" accept="image/*" hidden>
-        <img id="storyPhotoPreview" class="story-full-media-preview" alt="Story preview" hidden>
-        <video id="storyVideoPreview" class="story-full-media-preview" controls controlsList="nodownload noplaybackrate noremoteplayback" disablepictureinpicture disableremoteplayback oncontextmenu="return false;" playsinline muted hidden></video>
-        <div id="storyMediaEmptyPrompt" class="story-full-media-prompt">
-          <button id="storyPickMediaBtn" class="story-full-pick-btn" type="button">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            <span id="storyPickMediaLabel">${getAppLang() === "id" ? "Pilih Foto" : "Choose Photo"}</span>
-          </button>
-          <small id="storyMediaHint" class="story-full-media-hint">${getAppLang() === "id" ? "Maks 20 MB · Terhapus otomatis dalam 24 jam" : "Max 20 MB · Auto-deletes in 24h"}</small>
+      <div class="story-white-scroll-body">
+        <div id="storyTextPanel" class="story-full-panel">
+          <div id="storyTextStage" class="story-full-text-stage" style="background:${activeBg}">
+            <textarea id="storyTextInput" class="story-full-textarea" maxlength="280" placeholder="${isId ? "Tulis ceritamu..." : "Write a story..."}"></textarea>
+          </div>
+          <div class="story-full-color-row">
+            ${STORY_BG_PRESETS.map((c, i) => `<button type="button" class="story-color-swatch${i === 0 ? " is-active" : ""}" data-story-bg="${c}" style="background:${c}" aria-label="Color ${i + 1}"></button>`).join("")}
+          </div>
         </div>
-        <input id="storyMediaCaption" class="story-full-caption-input" type="text" maxlength="160" placeholder="Add a caption...">
-      </div>
 
-      <div id="storyComposerStatus" class="story-full-status"></div>
+        <div id="storyMediaPanel" class="story-full-panel story-full-media-panel" hidden>
+          <input id="storyMediaFileInput" type="file" accept="image/*" hidden>
+          <div id="storyMediaEmptyPrompt" class="story-full-media-prompt">
+            <button id="storyPickMediaBtn" class="post-compose-pick-btn story-white-pick-btn" type="button">
+              <span id="storyPickIconBadge" class="post-compose-icon-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+              </span>
+              <strong id="storyPickMediaLabel" class="post-compose-pick-title">${isId ? "Unggah Foto" : "Upload Photo"}</strong>
+              <span id="storyPickMediaSub" class="post-compose-pick-sub">${isId ? "Pilih foto dari galeri atau kamera" : "Choose a photo or take a new one"}</span>
+              <span id="storyFormatPills" class="post-compose-format-pills" aria-hidden="true">
+                <span class="post-compose-format-pill">JPG</span>
+                <span class="post-compose-format-pill">PNG</span>
+              </span>
+              <small id="storyMediaHint" class="post-compose-pick-limit">${isId ? "Maks 20 MB · Terhapus otomatis dalam 24 jam" : "Max 20 MB · Auto-deletes in 24h"}</small>
+            </button>
+          </div>
+          <img id="storyPhotoPreview" class="story-full-media-preview" alt="Story preview" hidden>
+          <video id="storyVideoPreview" class="story-full-media-preview" controls controlsList="nodownload noplaybackrate noremoteplayback" disablepictureinpicture disableremoteplayback oncontextmenu="return false;" playsinline muted hidden></video>
+
+          <div class="story-white-caption-section">
+            <div class="post-compose-label-row">
+              <label for="storyMediaCaption">${isId ? "Caption" : "Caption"}</label>
+            </div>
+            <input id="storyMediaCaption" class="story-full-caption-input" type="text" maxlength="160" placeholder="${isId ? "Tambahkan caption..." : "Add a caption..."}">
+          </div>
+        </div>
+
+        <div id="storyComposerStatus" class="story-full-status"></div>
+      </div>
 
       <div class="story-full-bottombar">
-        <div class="story-full-mode-pills">
-          <button type="button" class="story-full-mode-pill is-active" data-story-mode="text">Text</button>
-          <button type="button" class="story-full-mode-pill" data-story-mode="photo">${getAppLang() === "id" ? "Foto" : "Photo"}</button>
-          <button type="button" class="story-full-mode-pill" data-story-mode="video">Video</button>
-        </div>
-        <button type="button" id="storyComposerPostBtn" class="story-full-share-btn">
-          <span>Share</span>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        <button type="button" id="storyComposerPostBtn" class="post-compose-publish-btn">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          <span>${isId ? "Bagikan Cerita" : "Share Story"}</span>
         </button>
       </div>
     </div>
@@ -16996,13 +17037,28 @@ function openAddStoryModal() {
         textPanel.hidden = true;
         mediaPanel.hidden = false;
         fileInput.accept = activeMode === "photo" ? "image/*" : "video/*";
+        const isPhoto = activeMode === "photo";
         const lblEl = $("storyPickMediaLabel");
-        if (lblEl) lblEl.textContent = activeMode === "photo" ? (getAppLang() === "id" ? "Pilih Foto" : "Choose Photo") : "Choose Video";
+        const subEl = $("storyPickMediaSub");
+        const pillsEl = $("storyFormatPills");
+        const iconBadge = $("storyPickIconBadge");
+        if (iconBadge) {
+          iconBadge.innerHTML = isPhoto
+            ? `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>`
+            : `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="14" height="14" rx="2.5"/><polygon points="22 7 16 12 22 17 22 7"/></svg>`;
+        }
+        if (lblEl) lblEl.textContent = isPhoto ? (isId ? "Unggah Foto" : "Upload Photo") : (isId ? "Unggah Video" : "Upload Video");
+        if (subEl) subEl.textContent = isPhoto
+          ? (isId ? "Pilih foto dari galeri atau kamera" : "Choose a photo or take a new one")
+          : (isId ? "Pilih video atau rekam yang baru" : "Choose a video or record a new one");
+        if (pillsEl) pillsEl.innerHTML = isPhoto
+          ? `<span class="post-compose-format-pill">JPG</span><span class="post-compose-format-pill">PNG</span>`
+          : `<span class="post-compose-format-pill">MP4</span><span class="post-compose-format-pill">WEBM</span>`;
         const emptyPrompt = $("storyMediaEmptyPrompt");
         if (emptyPrompt) emptyPrompt.hidden = false;
-        mediaHint.textContent = activeMode === "photo"
-          ? "Max 20 MB · Auto-deletes in 24h"
-          : "Max 50 MB · 30s · Auto-deletes in 24h";
+        mediaHint.textContent = isPhoto
+          ? (isId ? "Maks 20 MB · Terhapus otomatis dalam 24 jam" : "Max 20 MB · Auto-deletes in 24h")
+          : (isId ? "Maks 50 MB · 30 detik · Terhapus otomatis 24 jam" : "Max 50 MB · 30s · Auto-deletes in 24h");
       }
     });
   });
@@ -17730,7 +17786,7 @@ $("hubSearchForm")?.addEventListener("submit", async (e) => {
             <strong>${displayName}</strong>
             <small>${safeId}</small>
           </div>
-          <button type="button" id="searchResOpenBtn" class="modal-action-btn primary" style="padding:8px 14px;font-size:13px;">View</button>
+          <button type="button" id="searchResOpenBtn" class="modal-action-btn primary" style="padding:8px 14px;font-size:var(--fs-md);">View</button>
         </div>`;
       renderAvatarElement($("searchResAvatarImg"), $("searchResAvatarFb"), data.avatar_url);
       $("searchResOpenBtn")?.addEventListener("click", () => {
@@ -17830,6 +17886,15 @@ window.addEventListener("popstate", () => {
     } else if (typeof chatsFabOpen !== "undefined" && chatsFabOpen) {
       playBackSound();
       setChatsFabOpen(false);
+    } else if ($("postMoreSheet") && !$("postMoreSheet").hidden) {
+      playBackSound();
+      if (typeof closePostMoreSheet === "function") closePostMoreSheet();
+    } else if ($("postCommentsSheet") && !$("postCommentsSheet").hidden) {
+      playBackSound();
+      if (typeof closePostCommentsSheet === "function") closePostCommentsSheet();
+    } else if ($("postViewerOverlay") && !$("postViewerOverlay").hidden) {
+      playBackSound();
+      if (typeof closePostViewer === "function") closePostViewer();
     } else if ($("storyViewerOverlay") && !$("storyViewerOverlay").hidden) {
       playBackSound();
       closeStoryViewer();
@@ -18437,7 +18502,7 @@ const STRANGER_I18N = {
   en: {
     auth_kicker: "FIND FRIENDS · BUILD COMMUNITIES",
     auth_title: "Meet new people.<br><span>Find your circle.</span>",
-    auth_subtitle: "Discover friends, join the 24/7 Global Room, and build your own group communities—all in one place.",
+    auth_subtitle: "Friends, global chat, and groups in one place.",
     auth_create_id: "Create ID",
     auth_sign_in: "Sign In with ID",
     auth_password: "Password",
@@ -18627,7 +18692,7 @@ const STRANGER_I18N = {
   id: {
     auth_kicker: "CARI TEMAN · BANGUN KOMUNITAS",
     auth_title: "Kenal orang baru.<br><span>Temukan circle-mu.</span>",
-    auth_subtitle: "Temukan teman, gabung Ruang Global 24/7, dan bangun komunitas grupmu sendiri—semua di satu tempat.",
+    auth_subtitle: "Teman baru, ruang global, dan grup dalam satu tempat.",
     auth_create_id: "Buat ID",
     auth_sign_in: "Masuk dengan ID",
     auth_password: "Kata Sandi",
@@ -18888,3 +18953,1211 @@ document.querySelectorAll("#authScreen [data-set-lang]").forEach((btn) => {
   });
 });
 applyAppLanguage(getAppLang());
+
+// === STRANGER Space / Starfield / Galaxy Background (Welcome Screen) ===
+(function initAuthSpaceCanvas() {
+  const spaceCanvas = document.getElementById("authSpaceCanvas");
+  if (!spaceCanvas) return;
+  const sctx = spaceCanvas.getContext("2d");
+  if (!sctx) return;
+
+  let seed = 4219;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  const stars = [];
+  for (let i = 0; i < 165; i++) {
+    const u = rand() * 2 - 1;
+    const phi = rand() * Math.PI * 2;
+    const r = Math.sqrt(Math.max(0, 1 - u * u));
+    const layer = 0.55 + rand() * 0.95;
+    stars.push({
+      x: r * Math.cos(phi),
+      y: u,
+      z: r * Math.sin(phi),
+      size: 0.65 + rand() * 1.45,
+      twinklePhase: rand() * Math.PI * 2,
+      twinkleSpeed: 0.8 + rand() * 1.9,
+      tint: rand() > 0.72 ? "191,219,254" : (rand() > 0.88 ? "199,210,254" : "255,255,255"),
+      layer
+    });
+  }
+
+  const galaxyDust = [];
+  for (let i = 0; i < 85; i++) {
+    const angle = rand() * Math.PI * 2;
+    const spread = (rand() - 0.5) * 0.34;
+    const x = Math.cos(angle);
+    const z = Math.sin(angle);
+    const y = x * 0.42 + spread;
+    galaxyDust.push({
+      x,
+      y,
+      z,
+      r: 8 + rand() * 28,
+      alpha: 0.025 + rand() * 0.045,
+      tint: rand() > 0.5 ? "147,197,253" : "165,180,252"
+    });
+  }
+
+  let rot = -0.75;
+  let meteor = null;
+  let nextMeteorAt = 2400;
+
+  const resizeCanvas = (el, context) => {
+    const rect = el.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(120, Math.round(rect.width || window.innerWidth || 360));
+    const h = Math.max(120, Math.round(rect.height || window.innerHeight || 720));
+    if (el.width !== w * dpr || el.height !== h * dpr) {
+      el.width = w * dpr;
+      el.height = h * dpr;
+    }
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w, h };
+  };
+
+  const drawSpace = (ts) => {
+    requestAnimationFrame(drawSpace);
+    const authScreen = document.getElementById("authScreen");
+    if (!authScreen || !authScreen.classList.contains("active")) return;
+
+    rot += 0.0028;
+    const { w, h } = resizeCanvas(spaceCanvas, sctx);
+    sctx.clearRect(0, 0, w, h);
+
+    const cx = w * 0.5;
+    const cy = h * 0.36;
+    const spreadX = Math.max(w, h) * 0.68;
+    const spreadY = Math.max(w, h) * 0.62;
+    const t = (ts || 0) * 0.001;
+
+    // Gentle rotating Milky Way / galaxy nebula dust band
+    const galRot = rot * 0.35;
+    const gCos = Math.cos(galRot);
+    const gSin = Math.sin(galRot);
+    for (let i = 0; i < galaxyDust.length; i++) {
+      const g = galaxyDust[i];
+      const rx = g.x * gCos + g.z * gSin;
+      const rz = -g.x * gSin + g.z * gCos;
+      if (rz < -0.5) continue;
+      const sx = cx + rx * spreadX * 0.92;
+      const sy = cy + g.y * spreadY * 0.72;
+      const grad = sctx.createRadialGradient(sx, sy, 0, sx, sy, g.r * 1.45);
+      const a = g.alpha * (0.55 + (rz + 0.5) * 0.45);
+      grad.addColorStop(0, `rgba(${g.tint}, ${a.toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${g.tint}, 0)`);
+      sctx.beginPath();
+      sctx.arc(sx, sy, g.r * 1.45, 0, Math.PI * 2);
+      sctx.fillStyle = grad;
+      sctx.fill();
+    }
+
+    // Parallax 3D twinkling stars
+    for (let i = 0; i < stars.length; i++) {
+      const st = stars[i];
+      const sRot = rot * (0.28 + st.layer * 0.24);
+      const sc = Math.cos(sRot);
+      const ss = Math.sin(sRot);
+      const rx = st.x * sc + st.z * ss;
+      const rz = -st.x * ss + st.z * sc;
+      if (rz < -0.35) continue;
+
+      const sx = cx + rx * spreadX * st.layer;
+      const sy = cy + st.y * spreadY * st.layer;
+      if (sx < -6 || sx > w + 6 || sy < -6 || sy > h + 6) continue;
+
+      const twinkle = 0.48 + 0.52 * Math.sin(t * st.twinkleSpeed + st.twinklePhase);
+      const depthAlpha = Math.max(0.18, Math.min(0.95, (rz + 0.35) / 1.35));
+      const alpha = twinkle * depthAlpha * 0.85;
+      const rad = st.size * (0.72 + depthAlpha * 0.42);
+
+      sctx.beginPath();
+      sctx.arc(sx, sy, rad, 0, Math.PI * 2);
+      sctx.fillStyle = `rgba(${st.tint}, ${alpha.toFixed(2)})`;
+      sctx.fill();
+
+      if (st.size > 1.75 && alpha > 0.52) {
+        sctx.strokeStyle = `rgba(255, 255, 255, ${(alpha * 0.55).toFixed(2)})`;
+        sctx.lineWidth = 0.7;
+        const arm = rad * 2.8;
+        sctx.beginPath();
+        sctx.moveTo(sx - arm, sy);
+        sctx.lineTo(sx + arm, sy);
+        sctx.moveTo(sx, sy - arm);
+        sctx.lineTo(sx, sy + arm);
+        sctx.stroke();
+      }
+    }
+
+    // Occasional subtle shooting star
+    if (!meteor && (ts || 0) >= nextMeteorAt) {
+      meteor = {
+        x: w * (0.15 + Math.random() * 0.55),
+        y: h * (0.04 + Math.random() * 0.28),
+        vx: 3.4 + Math.random() * 2.2,
+        vy: 1.5 + Math.random() * 1.1,
+        life: 0,
+        maxLife: 48
+      };
+    }
+    if (meteor) {
+      meteor.life += 1;
+      meteor.x += meteor.vx;
+      meteor.y += meteor.vy;
+      const p = meteor.life / meteor.maxLife;
+      const mAlpha = p < 0.25 ? p * 4 : (1 - p) * 1.33;
+      const tx = meteor.x - meteor.vx * 14;
+      const ty = meteor.y - meteor.vy * 14;
+      const mg = sctx.createLinearGradient(meteor.x, meteor.y, tx, ty);
+      mg.addColorStop(0, `rgba(255, 255, 255, ${(Math.max(0, mAlpha) * 0.85).toFixed(2)})`);
+      mg.addColorStop(1, "rgba(191, 219, 254, 0)");
+      sctx.strokeStyle = mg;
+      sctx.lineWidth = 1.4;
+      sctx.beginPath();
+      sctx.moveTo(meteor.x, meteor.y);
+      sctx.lineTo(tx, ty);
+      sctx.stroke();
+      if (meteor.life >= meteor.maxLife) {
+        meteor = null;
+        nextMeteorAt = (ts || 0) + 4200 + Math.random() * 4500;
+      }
+    }
+  };
+
+  requestAnimationFrame(drawSpace);
+})();
+
+// === STRANGER Profile Video Posts (v=20261628: swipeable Reels feed, 3-dot menu, tight grid) ===
+const POST_MAX_BYTES = 50 * 1024 * 1024;
+const POST_MAX_SECONDS = 60;
+let activePostViewerState = null;
+let postViewerObserver = null;
+let lastPostTapTime = 0;
+
+function showToast(message) {
+  let el = document.getElementById("strangerToast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "strangerToast";
+    el.setAttribute("role", "status");
+    el.style.cssText = "position:fixed;left:50%;bottom:96px;transform:translateX(-50%);max-width:86%;padding:10px 16px;border-radius:999px;background:rgba(15,23,42,.94);color:#fff;font-size:14px;text-align:center;z-index:2147483647;pointer-events:none;";
+    document.body.appendChild(el);
+  }
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => { el.hidden = true; }, 2600);
+}
+
+function showPostError(idText, enText, err) {
+  console.warn(enText, err?.message || err);
+  showToast(getAppLang() === "id" ? idText : enText);
+}
+
+function formatPostDuration(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, "0")}`;
+}
+
+function formatPostBytes(bytes) {
+  const mb = (Number(bytes) || 0) / (1024 * 1024);
+  return `${mb.toFixed(1)} MB`;
+}
+
+function formatCommentTime(isoStr) {
+  if (!isoStr) return "";
+  const dt = new Date(isoStr);
+  if (Number.isNaN(dt.getTime())) return "";
+  const diffSec = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 1000));
+  const isId = getAppLang() === "id";
+  if (diffSec < 60) return isId ? "Baru saja" : "Just now";
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
+  return dt.toLocaleDateString(isId ? "id-ID" : "en-US", { day: "numeric", month: "short" });
+}
+
+function getActivePostItem() {
+  if (!activePostViewerState) return null;
+  return activePostViewerState.posts[activePostViewerState.activeIndex] || null;
+}
+
+function getActivePostVideo() {
+  if (!activePostViewerState) return null;
+  return activePostViewerState.videoEls[activePostViewerState.activeIndex] || null;
+}
+
+function captureVideoThumbnailBlob(videoFile, targetSeconds = 0.5) {
+  return new Promise((resolve) => {
+    try {
+      const objUrl = URL.createObjectURL(videoFile);
+      const vid = document.createElement("video");
+      let settled = false;
+      const done = (blob) => {
+        if (settled) return;
+        settled = true;
+        try { vid.pause(); } catch {}
+        vid.removeAttribute("src");
+        try { vid.load(); } catch {}
+        URL.revokeObjectURL(objUrl);
+        resolve(blob || null);
+      };
+      const timer = setTimeout(() => done(null), 4500);
+      vid.muted = true;
+      vid.playsInline = true;
+      vid.preload = "auto";
+      vid.onloadeddata = () => {
+        const dur = Number(vid.duration || 0);
+        const seekTo = dur > 0 ? Math.min(targetSeconds, Math.max(0.05, dur * 0.2)) : 0.1;
+        try { vid.currentTime = seekTo; } catch { clearTimeout(timer); done(null); }
+      };
+      vid.onseeked = () => {
+        clearTimeout(timer);
+        const vw = vid.videoWidth || 360;
+        const vh = vid.videoHeight || 640;
+        const maxW = 540;
+        const scale = vw > maxW ? maxW / vw : 1;
+        const cw = Math.max(1, Math.round(vw * scale));
+        const ch = Math.max(1, Math.round(vh * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = cw;
+        canvas.height = ch;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return done(null);
+        ctx.drawImage(vid, 0, 0, cw, ch);
+        canvas.toBlob((blob) => done(blob), "image/jpeg", 0.78);
+      };
+      vid.onerror = () => { clearTimeout(timer); done(null); };
+      vid.src = objUrl;
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+function renderEmptyPostsState(containerEl, isMine) {
+  if (!containerEl) return;
+  containerEl.classList.remove("has-posts-grid");
+  const title = t("prof_no_posts");
+  const desc = isMine ? t("prof_no_posts_desc") : t("prof_other_no_posts_desc");
+  containerEl.innerHTML = `
+    <div class="sp-posts-empty">
+      <div class="sp-posts-empty-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+      </div>
+      <strong>${escapeHtmlText(title)}</strong>
+      <p>${escapeHtmlText(desc)}</p>
+    </div>
+  `;
+}
+
+function updatePostViewerMuteUI() {
+  const muted = Boolean(activePostViewerState?.muted);
+  const onIcon = $("postViewerVolOnIcon");
+  const offIcon = $("postViewerVolOffIcon");
+  if (onIcon) onIcon.hidden = muted;
+  if (offIcon) offIcon.hidden = !muted;
+}
+
+function closePostMoreSheet() {
+  const sheet = $("postMoreSheet");
+  if (sheet && !sheet.hidden) {
+    sheet.hidden = true;
+    if (typeof syncPopBackSentinel === "function") syncPopBackSentinel("postMore");
+  }
+}
+
+function openPostMoreSheet() {
+  const sheet = $("postMoreSheet");
+  const post = getActivePostItem();
+  if (!sheet || !post || !activePostViewerState) return;
+  const isId = getAppLang() === "id";
+  const delBtn = $("postMoreDeleteBtn");
+  const delLabel = $("postMoreDeleteLabel");
+  const copyLabel = $("postMoreCopyLabel");
+  const cancelBtn = $("postMoreCancelBtn");
+  if (copyLabel) copyLabel.textContent = isId ? "Salin tautan video" : "Copy video link";
+  if (delLabel) delLabel.textContent = isId ? "Hapus postingan" : "Delete post";
+  if (cancelBtn) cancelBtn.textContent = isId ? "Batal" : "Cancel";
+  if (delBtn) delBtn.hidden = !activePostViewerState.isMine;
+  sheet.hidden = false;
+  if (typeof pushBackSentinel === "function") pushBackSentinel("postMore");
+}
+
+function closePostCommentsSheet() {
+  const sheet = $("postCommentsSheet");
+  if (sheet && !sheet.hidden) {
+    sheet.hidden = true;
+    if (typeof syncPopBackSentinel === "function") syncPopBackSentinel("postComments");
+  }
+}
+
+async function openPostCommentsSheet() {
+  const sheet = $("postCommentsSheet");
+  const titleEl = $("postCommentsTitle");
+  const listEl = $("postCommentsList");
+  const inputEl = $("postCommentInput");
+  const post = getActivePostItem();
+  if (!sheet || !listEl || !post?.id) return;
+
+  const isId = getAppLang() === "id";
+  if (titleEl) {
+    titleEl.textContent = isId
+      ? `Komentar (${Number(post.commentsCount || 0)})`
+      : `Comments (${Number(post.commentsCount || 0)})`;
+  }
+  if (inputEl) {
+    inputEl.placeholder = isId ? "Tulis komentar..." : "Write a comment...";
+  }
+  listEl.innerHTML = `<div class="post-comments-empty">${isId ? "Memuat komentar..." : "Loading comments..."}</div>`;
+  sheet.hidden = false;
+  if (typeof pushBackSentinel === "function") pushBackSentinel("postComments");
+
+  try {
+    const res = await callFunction("posts-api", {
+      action: "list_comments",
+      postId: post.id,
+      profileId: currentProfile?.id || ""
+    });
+    const comments = Array.isArray(res?.comments) ? res.comments : [];
+    renderPostCommentsList(comments);
+  } catch {
+    listEl.innerHTML = `<div class="post-comments-empty">${isId ? "Gagal memuat komentar." : "Failed to load comments."}</div>`;
+  }
+}
+
+function renderPostCommentsList(comments) {
+  const listEl = $("postCommentsList");
+  if (!listEl) return;
+  const isId = getAppLang() === "id";
+  const post = getActivePostItem();
+  if (!comments.length) {
+    listEl.innerHTML = `<div class="post-comments-empty">${isId ? "Belum ada komentar. Jadilah yang pertama!" : "No comments yet. Be the first!"}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = "";
+  comments.forEach((c) => {
+    const row = document.createElement("div");
+    row.className = "post-comment-item";
+
+    const av = document.createElement("div");
+    av.className = "post-comment-avatar";
+    if (c.authorAvatar) {
+      const img = document.createElement("img");
+      img.src = c.authorAvatar;
+      img.alt = "";
+      av.appendChild(img);
+    } else {
+      av.textContent = String(c.authorName || "U").trim().charAt(0).toUpperCase() || "U";
+    }
+
+    const body = document.createElement("div");
+    body.className = "post-comment-body";
+    body.innerHTML = `
+      <div class="post-comment-meta">
+        <strong>${escapeHtmlText(c.authorName || "User")}</strong>
+        <span>${escapeHtmlText(formatCommentTime(c.createdAt))}</span>
+      </div>
+      <p class="post-comment-text">${escapeHtmlText(c.content || "")}</p>
+    `;
+
+    row.append(av, body);
+
+    const canDel = Boolean(
+      currentProfile?.id && (c.userId === currentProfile.id || post?.userId === currentProfile.id)
+    );
+    if (canDel) {
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "post-comment-del-btn";
+      delBtn.setAttribute("aria-label", isId ? "Hapus komentar" : "Delete comment");
+      delBtn.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>`;
+      delBtn.addEventListener("click", async () => {
+        try {
+          const res = await callFunction("posts-api", {
+            action: "delete_comment",
+            profileId: currentProfile.id,
+            commentId: c.id
+          });
+          if (res?.success) {
+            row.remove();
+            if (post) {
+              post.commentsCount = Number(res.commentsCount || 0);
+              if ($("postViewerCommentCount")) $("postViewerCommentCount").textContent = String(post.commentsCount);
+              if ($("postCommentsTitle")) {
+                $("postCommentsTitle").textContent = isId
+                  ? `Komentar (${post.commentsCount})`
+                  : `Comments (${post.commentsCount})`;
+              }
+            }
+            if (!listEl.children.length) {
+              listEl.innerHTML = `<div class="post-comments-empty">${isId ? "Belum ada komentar. Jadilah yang pertama!" : "No comments yet. Be the first!"}</div>`;
+            }
+          }
+        } catch (err) {
+          showPostError("Gagal menghapus komentar.", "Could not delete the comment.", err);
+        }
+      });
+      row.appendChild(delBtn);
+    }
+
+    listEl.appendChild(row);
+  });
+}
+
+function updateActivePostOverlayUI() {
+  const post = getActivePostItem();
+  if (!post || !activePostViewerState) return;
+  const { authorName, authorAvatar } = activePostViewerState;
+  const nameEl = $("postViewerAuthorName");
+  const timeEl = $("postViewerTime");
+  const capEl = $("postViewerCaption");
+  const likeBtn = $("postViewerLikeBtn");
+  const likeCountEl = $("postViewerLikeCount");
+  const commentCountEl = $("postViewerCommentCount");
+  const avatarImg = $("postViewerAvatarImg");
+  const avatarFallback = $("postViewerAvatarFallback");
+  const progFill = $("postViewerProgressFill");
+
+  if (nameEl) nameEl.textContent = authorName;
+  if (timeEl) {
+    const dt = post.createdAt ? new Date(post.createdAt) : null;
+    timeEl.textContent = dt && !Number.isNaN(dt.getTime())
+      ? dt.toLocaleDateString(getAppLang() === "id" ? "id-ID" : "en-US", { day: "numeric", month: "short", year: "numeric" })
+      : "";
+  }
+  if (typeof renderAvatarElement === "function") {
+    renderAvatarElement(avatarImg, avatarFallback, authorAvatar);
+  }
+  if (capEl) {
+    const txt = String(post.caption || "").trim();
+    capEl.textContent = txt;
+    capEl.hidden = !txt;
+  }
+  if (likeBtn) likeBtn.classList.toggle("is-liked", Boolean(post.likedByMe));
+  if (likeCountEl) likeCountEl.textContent = String(Number(post.likesCount || 0));
+  if (commentCountEl) commentCountEl.textContent = String(Number(post.commentsCount || 0));
+  if (progFill) {
+    const vid = getActivePostVideo();
+    const dur = Number(vid?.duration || 0);
+    const pct = dur > 0 ? Math.min(100, (vid.currentTime / dur) * 100) : 0;
+    progFill.style.width = `${pct}%`;
+  }
+  updatePostViewerMuteUI();
+}
+
+function activatePostSlide(index) {
+  if (!activePostViewerState) return;
+  const clamped = Math.max(0, Math.min(activePostViewerState.posts.length - 1, index));
+  activePostViewerState.activeIndex = clamped;
+
+  activePostViewerState.videoEls.forEach((v, i) => {
+    const pauseBadge = activePostViewerState.slideEls[i]?.querySelector(".post-viewer-pause-badge");
+    if (i === clamped) {
+      v.muted = Boolean(activePostViewerState.muted);
+      v.play().then(() => {
+        if (pauseBadge) pauseBadge.hidden = true;
+      }).catch(() => {
+        v.muted = true;
+        activePostViewerState.muted = true;
+        updatePostViewerMuteUI();
+        v.play().then(() => {
+          if (pauseBadge) pauseBadge.hidden = true;
+        }).catch(() => {
+          if (pauseBadge) pauseBadge.hidden = false;
+        });
+      });
+    } else {
+      try { v.pause(); } catch {}
+      if (pauseBadge) pauseBadge.hidden = true;
+    }
+  });
+
+  updateActivePostOverlayUI();
+}
+
+function closePostViewer() {
+  closePostMoreSheet();
+  closePostCommentsSheet();
+  if (postViewerObserver) {
+    try { postViewerObserver.disconnect(); } catch {}
+    postViewerObserver = null;
+  }
+  if (activePostViewerState?.videoEls) {
+    activePostViewerState.videoEls.forEach((v) => {
+      try { v.pause(); } catch {}
+      v.removeAttribute("src");
+      try { v.load(); } catch {}
+    });
+  }
+  const feed = $("postViewerFeed");
+  if (feed) feed.innerHTML = "";
+  const progFill = $("postViewerProgressFill");
+  if (progFill) progFill.style.width = "0%";
+  const overlay = $("postViewerOverlay");
+  if (overlay && !overlay.hidden) {
+    overlay.hidden = true;
+    if (typeof syncPopBackSentinel === "function") syncPopBackSentinel("postViewer");
+  }
+  activePostViewerState = null;
+}
+
+function triggerSlideHeartBurst(slideEl) {
+  const burst = slideEl?.querySelector(".post-viewer-heart-burst");
+  if (!burst) return;
+  burst.classList.remove("is-burst");
+  void burst.offsetWidth;
+  burst.classList.add("is-burst");
+}
+
+async function toggleActivePostLike(forceLike = false) {
+  const post = getActivePostItem();
+  if (!post?.id || !currentProfile?.id || !activePostViewerState) return;
+  if (forceLike && post.likedByMe) return;
+  const likeBtn = $("postViewerLikeBtn");
+  try {
+    const res = await callFunction("posts-api", {
+      action: "toggle_like",
+      profileId: currentProfile.id,
+      postId: post.id
+    });
+    if (res?.success) {
+      post.likedByMe = Boolean(res.likedByMe);
+      post.likesCount = Number(res.likesCount || 0);
+      if (likeBtn) likeBtn.classList.toggle("is-liked", post.likedByMe);
+      if ($("postViewerLikeCount")) $("postViewerLikeCount").textContent = String(post.likesCount);
+      if (activePostViewerState.containerEl) {
+        loadProfilePosts(post.userId, activePostViewerState.containerEl, {
+          isMine: activePostViewerState.isMine,
+          authorName: activePostViewerState.authorName,
+          authorAvatar: activePostViewerState.authorAvatar
+        });
+      }
+    }
+  } catch (err) {
+    showPostError("Gagal menyukai video. Coba lagi.", "Could not like the video. Try again.", err);
+  }
+}
+
+function openPostViewerFeed(posts, startIndex = 0, opts = {}) {
+  const overlay = $("postViewerOverlay");
+  const feed = $("postViewerFeed");
+  if (!overlay || !feed || !Array.isArray(posts) || posts.length === 0) return;
+
+  if (postViewerObserver) {
+    try { postViewerObserver.disconnect(); } catch {}
+    postViewerObserver = null;
+  }
+
+  const first = posts[startIndex] || posts[0];
+  const isMine = Boolean(opts.isMine || first.userId === currentProfile?.id);
+  const authorName = opts.authorName || (isMine ? (currentProfile?.display_name || currentProfile?.id || "User") : "User");
+  const authorAvatar = opts.authorAvatar ?? (isMine ? (currentProfile?.avatar_url || null) : null);
+
+  feed.innerHTML = "";
+  const slideEls = [];
+  const videoEls = [];
+
+  posts.forEach((post, idx) => {
+    const slide = document.createElement("div");
+    slide.className = "post-viewer-slide";
+    slide.dataset.idx = String(idx);
+
+    const v = document.createElement("video");
+    v.src = post.videoUrl;
+    v.playsInline = true;
+    v.loop = true;
+    v.preload = Math.abs(idx - startIndex) <= 1 ? "auto" : "metadata";
+    if (post.thumbnailUrl) v.poster = post.thumbnailUrl;
+
+    const pauseBadge = document.createElement("div");
+    pauseBadge.className = "post-viewer-pause-badge";
+    pauseBadge.setAttribute("aria-hidden", "true");
+    pauseBadge.hidden = true;
+    pauseBadge.innerHTML = `<svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor"><polygon points="7,4 21,12 7,20"/></svg>`;
+
+    const heartBurst = document.createElement("div");
+    heartBurst.className = "post-viewer-heart-burst";
+    heartBurst.setAttribute("aria-hidden", "true");
+    heartBurst.innerHTML = `<svg viewBox="0 0 24 24" width="90" height="90" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`;
+
+    v.addEventListener("timeupdate", () => {
+      if (!activePostViewerState || activePostViewerState.activeIndex !== idx) return;
+      const dur = Number(v.duration || 0);
+      const pct = dur > 0 ? Math.min(100, (v.currentTime / dur) * 100) : 0;
+      const progFill = $("postViewerProgressFill");
+      const progWrap = $("postViewerProgressWrap");
+      if (progFill) progFill.style.width = `${pct}%`;
+      if (progWrap) progWrap.setAttribute("aria-valuenow", String(Math.round(pct)));
+    });
+
+    slide.addEventListener("click", () => {
+      const now = Date.now();
+      if (now - lastPostTapTime < 260) {
+        triggerSlideHeartBurst(slide);
+        toggleActivePostLike(true);
+        lastPostTapTime = 0;
+        return;
+      }
+      lastPostTapTime = now;
+      if (v.paused) {
+        v.play().catch(() => {});
+        pauseBadge.hidden = true;
+      } else {
+        v.pause();
+        pauseBadge.hidden = false;
+      }
+    });
+
+    slide.append(v, pauseBadge, heartBurst);
+    feed.appendChild(slide);
+    slideEls.push(slide);
+    videoEls.push(v);
+  });
+
+  activePostViewerState = {
+    posts,
+    activeIndex: startIndex,
+    isMine,
+    containerEl: opts.containerEl || null,
+    authorName,
+    authorAvatar,
+    muted: false,
+    slideEls,
+    videoEls
+  };
+
+  closePostMoreSheet();
+  closePostCommentsSheet();
+  overlay.hidden = false;
+
+  requestAnimationFrame(() => {
+    const h = feed.clientHeight || window.innerHeight;
+    feed.scrollTop = startIndex * h;
+    activatePostSlide(startIndex);
+
+    if (typeof IntersectionObserver !== "undefined") {
+      postViewerObserver = new IntersectionObserver((entries) => {
+        if (!activePostViewerState) return;
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+            const idx = Number(entry.target.dataset.idx);
+            if (Number.isFinite(idx) && idx !== activePostViewerState.activeIndex) {
+              closePostMoreSheet();
+              closePostCommentsSheet();
+              activatePostSlide(idx);
+            }
+          }
+        });
+      }, { root: feed, threshold: [0.6] });
+      slideEls.forEach((el) => postViewerObserver.observe(el));
+    }
+  });
+
+  if (typeof pushBackSentinel === "function") pushBackSentinel("postViewer");
+}
+
+async function loadProfilePosts(targetUserId, containerEl, opts = {}) {
+  if (!targetUserId || !containerEl) return;
+  const isMine = Boolean(opts.isMine || targetUserId === currentProfile?.id);
+  try {
+    const res = await callFunction("posts-api", {
+      action: "list_posts",
+      targetUserId,
+      profileId: currentProfile?.id || ""
+    });
+    const posts = Array.isArray(res?.posts) ? res.posts : [];
+
+    const totalLikes = posts.reduce((acc, p) => acc + Number(p.likesCount || 0), 0);
+    if (isMine) {
+      window.__strangerMyPostLikes = totalLikes;
+      if (currentProfile) currentProfile.likes_count = totalLikes;
+      if ($("hubLikesCount")) $("hubLikesCount").textContent = String(totalLikes);
+      if ($("userProfLikesVal") && containerEl.id === "userProfVideoGrid") {
+        $("userProfLikesVal").textContent = String(totalLikes);
+      }
+    } else if ($("userProfLikesVal") && containerEl.id === "userProfVideoGrid") {
+      $("userProfLikesVal").textContent = String(totalLikes);
+    }
+
+    if (posts.length === 0) {
+      renderEmptyPostsState(containerEl, isMine);
+      return;
+    }
+
+    containerEl.classList.add("has-posts-grid");
+    const grid = document.createElement("div");
+    grid.className = "sp-posts-grid";
+
+    posts.forEach((post, idx) => {
+      const tile = document.createElement("button");
+      tile.type = "button";
+      tile.className = "sp-post-tile";
+      tile.setAttribute("aria-label", post.caption ? `Video: ${post.caption}` : "Video post");
+
+      if (post.thumbnailUrl) {
+        const img = document.createElement("img");
+        img.className = "sp-post-tile-thumb";
+        img.src = post.thumbnailUrl;
+        img.alt = "";
+        img.loading = "lazy";
+        tile.appendChild(img);
+      } else {
+        const v = document.createElement("video");
+        v.src = `${post.videoUrl}#t=0.5`;
+        v.muted = true;
+        v.playsInline = true;
+        v.preload = "auto";
+        v.setAttribute("disablepictureinpicture", "");
+        tile.appendChild(v);
+      }
+
+      const topBadge = document.createElement("span");
+      topBadge.className = "sp-post-tile-top-badge";
+      topBadge.setAttribute("aria-hidden", "true");
+      topBadge.innerHTML = `<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>`;
+
+      const ov = document.createElement("div");
+      ov.className = "sp-post-tile-overlay";
+      ov.innerHTML = `
+        <span class="sp-post-tile-play">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          <span>${Number(post.likesCount || 0)}</span>
+        </span>
+        <span class="sp-post-tile-dur">${formatPostDuration(post.durationSeconds)}</span>
+      `;
+
+      tile.append(topBadge, ov);
+      tile.addEventListener("click", () => {
+        openPostViewerFeed(posts, idx, {
+          isMine,
+          containerEl,
+          authorName: opts.authorName,
+          authorAvatar: opts.authorAvatar
+        });
+      });
+      grid.appendChild(tile);
+    });
+
+    containerEl.innerHTML = "";
+    containerEl.appendChild(grid);
+  } catch {
+    renderEmptyPostsState(containerEl, isMine);
+  }
+}
+
+function openCreatePostModal() {
+  if (!currentProfile?.id) return;
+  const isId = getAppLang() === "id";
+  const overlay = $("appModal");
+  const titleEl = $("modalTitle");
+  const bodyEl = $("modalBody");
+  const actionsEl = $("modalActions");
+  const closeBtn = $("modalCloseBtn");
+  if (!overlay || !bodyEl || !actionsEl) return;
+
+  if (typeof pushBackSentinel === "function") pushBackSentinel("appModal");
+
+  let selectedFile = null;
+  let selectedDuration = 0;
+  let previewUrl = "";
+
+  const cleanupPreview = () => {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = "";
+    }
+    bodyEl.classList.remove("is-edge-to-edge");
+  };
+
+  if (titleEl) titleEl.textContent = isId ? "Buat Postingan" : "Create Post";
+  overlay.classList.add("is-fullpage");
+  bodyEl.classList.add("is-edge-to-edge");
+  overlay.hidden = false;
+
+  if (closeBtn) {
+    closeBtn.onclick = () => {
+      cleanupPreview();
+      if (typeof closeModal === "function") closeModal(null);
+    };
+  }
+
+  bodyEl.innerHTML = `
+    <div class="post-compose-page">
+      <div class="post-compose-section">
+        <input id="postVideoFileInput" type="file" accept="video/*" hidden>
+        <button id="postPickVideoBtn" type="button" class="post-compose-pick-btn">
+          <span class="post-compose-icon-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="14" height="14" rx="2.5"/><polygon points="22 7 16 12 22 17 22 7"/></svg>
+          </span>
+          <strong class="post-compose-pick-title">${isId ? "Unggah Video" : "Upload Video"}</strong>
+          <span class="post-compose-pick-sub">${isId ? "Pilih video atau rekam yang baru" : "Choose a video or record a new one"}</span>
+          <span class="post-compose-format-pills" aria-hidden="true">
+            <span class="post-compose-format-pill">MP4</span>
+            <span class="post-compose-format-pill">WEBM</span>
+          </span>
+          <span class="post-compose-pick-limit">${isId ? "Maks 50 MB · 60 detik" : "Max 50 MB · 60 seconds"}</span>
+        </button>
+        <div id="postPreviewWrap" class="post-compose-preview-wrap" hidden>
+          <video id="postPreviewVideo" controls playsinline></video>
+        </div>
+        <div id="postPreviewMeta" class="post-compose-meta" hidden>
+          <span id="postPreviewInfo"></span>
+          <button id="postChangeVideoBtn" type="button" class="post-compose-change-btn">${isId ? "Ganti video" : "Change video"}</button>
+        </div>
+      </div>
+      <div class="post-compose-section">
+        <div class="post-compose-label-row">
+          <label for="postCaptionInput">${isId ? "Caption" : "Caption"}</label>
+          <span id="postCaptionCount">0/220</span>
+        </div>
+        <textarea id="postCaptionInput" class="post-compose-caption" maxlength="220" placeholder="${isId ? "Tulis sesuatu tentang videomu..." : "Write something about your video..."}"></textarea>
+        <div id="postComposeStatus" class="post-compose-status" aria-live="polite"></div>
+      </div>
+    </div>
+  `;
+
+  const publishBtnHtml = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>${isId ? "Publikasikan Video" : "Publish Video"}</span>`;
+  actionsEl.innerHTML = "";
+  const publishBtn = document.createElement("button");
+  publishBtn.type = "button";
+  publishBtn.className = "post-compose-publish-btn";
+  publishBtn.innerHTML = publishBtnHtml;
+  publishBtn.disabled = true;
+  actionsEl.appendChild(publishBtn);
+
+  const fileInput = $("postVideoFileInput");
+  const pickBtn = $("postPickVideoBtn");
+  const changeBtn = $("postChangeVideoBtn");
+  const previewWrap = $("postPreviewWrap");
+  const previewVideo = $("postPreviewVideo");
+  const previewMeta = $("postPreviewMeta");
+  const previewInfo = $("postPreviewInfo");
+  const captionInput = $("postCaptionInput");
+  const captionCount = $("postCaptionCount");
+  const statusEl = $("postComposeStatus");
+
+  const setStatus = (msg, isErr = false) => {
+    if (!statusEl) return;
+    statusEl.textContent = msg || "";
+    statusEl.classList.toggle("is-error", Boolean(isErr));
+  };
+
+  captionInput?.addEventListener("input", () => {
+    if (captionCount) captionCount.textContent = `${captionInput.value.length}/220`;
+  });
+
+  pickBtn?.addEventListener("click", () => fileInput?.click());
+  changeBtn?.addEventListener("click", () => fileInput?.click());
+
+  fileInput?.addEventListener("change", () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    if (!String(file.type || "").startsWith("video/")) {
+      setStatus(isId ? "File harus berupa video." : "File must be a video.", true);
+      fileInput.value = "";
+      return;
+    }
+    if (file.size > POST_MAX_BYTES) {
+      setStatus(
+        isId
+          ? `Ukuran video terlalu besar (${formatPostBytes(file.size)}). Maksimal 50 MB.`
+          : `Video is too large (${formatPostBytes(file.size)}). Maximum is 50 MB.`,
+        true
+      );
+      fileInput.value = "";
+      return;
+    }
+
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = "";
+    }
+    const objUrl = URL.createObjectURL(file);
+    const probe = document.createElement("video");
+    probe.preload = "metadata";
+    probe.onloadedmetadata = () => {
+      const dur = Number(probe.duration || 0);
+      if (Number.isFinite(dur) && dur > POST_MAX_SECONDS + 0.5) {
+        URL.revokeObjectURL(objUrl);
+        setStatus(
+          isId
+            ? `Durasi video ${Math.ceil(dur)} detik. Maksimal 60 detik.`
+            : `Video duration is ${Math.ceil(dur)}s. Maximum is 60 seconds.`,
+          true
+        );
+        fileInput.value = "";
+        return;
+      }
+      selectedFile = file;
+      selectedDuration = Math.min(POST_MAX_SECONDS, Math.max(1, Math.round(dur || 0)));
+      previewUrl = objUrl;
+      if (previewVideo) previewVideo.src = previewUrl;
+      if (pickBtn) pickBtn.hidden = true;
+      if (previewWrap) previewWrap.hidden = false;
+      if (previewMeta) previewMeta.hidden = false;
+      if (previewInfo) previewInfo.textContent = `${formatPostDuration(selectedDuration)} · ${formatPostBytes(file.size)}`;
+      setStatus("");
+      publishBtn.disabled = false;
+    };
+    probe.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      setStatus(isId ? "Gagal membaca video ini." : "Could not read this video.", true);
+      fileInput.value = "";
+    };
+    probe.src = objUrl;
+  });
+
+  publishBtn.addEventListener("click", async () => {
+    if (!selectedFile) return;
+    publishBtn.disabled = true;
+    publishBtn.textContent = isId ? "Mengunggah..." : "Uploading...";
+    setStatus(isId ? "Membuat sampul & mengunggah video..." : "Creating cover & uploading video...");
+
+    try {
+      const extRaw = (selectedFile.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const ext = extRaw || "mp4";
+      const randId = (typeof crypto !== "undefined" && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const storagePath = `posts/${currentProfile.id}/${randId}.${ext}`;
+
+      const thumbBlob = await captureVideoThumbnailBlob(selectedFile, 0.5);
+
+      const { error: uploadErr } = await supabase.storage
+        .from(SUPABASE_MEDIA_BUCKET)
+        .upload(storagePath, selectedFile, {
+          contentType: selectedFile.type || "video/mp4",
+          upsert: false
+        });
+      if (uploadErr) throw uploadErr;
+
+      const { data: pubData } = supabase.storage
+        .from(SUPABASE_MEDIA_BUCKET)
+        .getPublicUrl(storagePath);
+      const videoUrl = pubData?.publicUrl;
+      if (!videoUrl) throw new Error(isId ? "Gagal membuat tautan video." : "Could not generate video URL.");
+
+      let thumbnailUrl = null;
+      let thumbnailPath = null;
+      if (thumbBlob) {
+        const tPath = `posts/${currentProfile.id}/${randId}-thumb.jpg`;
+        const { error: tErr } = await supabase.storage
+          .from(SUPABASE_MEDIA_BUCKET)
+          .upload(tPath, thumbBlob, { contentType: "image/jpeg", upsert: false });
+        if (!tErr) {
+          const { data: tPub } = supabase.storage.from(SUPABASE_MEDIA_BUCKET).getPublicUrl(tPath);
+          if (tPub?.publicUrl) {
+            thumbnailUrl = tPub.publicUrl;
+            thumbnailPath = tPath;
+          }
+        }
+      }
+
+      const res = await callFunction("posts-api", {
+        action: "create_post",
+        profileId: currentProfile.id,
+        videoUrl,
+        storagePath,
+        thumbnailUrl,
+        thumbnailPath,
+        caption: (captionInput?.value || "").trim(),
+        durationSeconds: selectedDuration
+      });
+      if (!res?.success) throw new Error(res?.error || (isId ? "Gagal menyimpan postingan." : "Failed to save post."));
+
+      cleanupPreview();
+      if (typeof closeModal === "function") closeModal(null);
+      await loadProfilePosts(currentProfile.id, $("hubProfileVideoGrid"), { isMine: true });
+    } catch (err) {
+      setStatus(err?.message || (isId ? "Gagal mengunggah video." : "Failed to upload video."), true);
+      publishBtn.disabled = false;
+      publishBtn.innerHTML = publishBtnHtml;
+    }
+  });
+}
+
+(function bindProfileVideoPostEvents() {
+  const fabBtn = $("newPostFabBtn");
+  if (fabBtn && !fabBtn._bound) {
+    fabBtn._bound = true;
+    fabBtn.addEventListener("click", openCreatePostModal);
+  }
+
+  const closeBtn = $("postViewerCloseBtn");
+  if (closeBtn && !closeBtn._bound) {
+    closeBtn._bound = true;
+    closeBtn.addEventListener("click", closePostViewer);
+  }
+
+  const moreBtn = $("postViewerMoreBtn");
+  if (moreBtn && !moreBtn._bound) {
+    moreBtn._bound = true;
+    moreBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openPostMoreSheet();
+    });
+  }
+
+  const moreBackdrop = $("postMoreBackdrop");
+  const moreCancel = $("postMoreCancelBtn");
+  if (moreBackdrop && !moreBackdrop._bound) {
+    moreBackdrop._bound = true;
+    moreBackdrop.addEventListener("click", closePostMoreSheet);
+  }
+  if (moreCancel && !moreCancel._bound) {
+    moreCancel._bound = true;
+    moreCancel.addEventListener("click", closePostMoreSheet);
+  }
+
+  const moreCopy = $("postMoreCopyBtn");
+  if (moreCopy && !moreCopy._bound) {
+    moreCopy._bound = true;
+    moreCopy.addEventListener("click", async () => {
+      const post = getActivePostItem();
+      const isId = getAppLang() === "id";
+      if (!post?.videoUrl) return;
+      try {
+        await navigator.clipboard.writeText(post.videoUrl);
+        if (typeof showToast === "function") showToast(isId ? "Tautan video disalin!" : "Video link copied!");
+      } catch {}
+      closePostMoreSheet();
+    });
+  }
+
+  const moreDel = $("postMoreDeleteBtn");
+  if (moreDel && !moreDel._bound) {
+    moreDel._bound = true;
+    moreDel.addEventListener("click", async () => {
+      const post = getActivePostItem();
+      if (!post?.id || !activePostViewerState?.isMine) return;
+      const isId = getAppLang() === "id";
+      closePostMoreSheet();
+      const ok = typeof showGroupActionConfirm === "function"
+        ? await showGroupActionConfirm(
+            isId ? "Hapus Postingan" : "Delete Post",
+            isId
+              ? "Video ini akan dihapus permanen dari profil kamu. Lanjutkan?"
+              : "This video will be permanently deleted from your profile. Continue?",
+            isId ? "Hapus" : "Delete",
+            "danger"
+          )
+        : window.confirm(isId ? "Hapus postingan video ini?" : "Delete this video post?");
+      if (!ok) return;
+      const containerEl = activePostViewerState.containerEl;
+      try {
+        const res = await callFunction("posts-api", {
+          action: "delete_post",
+          profileId: currentProfile.id,
+          postId: post.id
+        });
+        if (res?.success) {
+          closePostViewer();
+          if (containerEl) {
+            loadProfilePosts(post.userId, containerEl, { isMine: true });
+          }
+        }
+      } catch (err) {
+        showPostError("Gagal menghapus postingan.", "Could not delete the post.", err);
+      }
+    });
+  }
+
+  const progWrap = $("postViewerProgressWrap");
+  if (progWrap && !progWrap._bound) {
+    progWrap._bound = true;
+    progWrap.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const v = getActivePostVideo();
+      const dur = Number(v?.duration || 0);
+      if (dur <= 0) return;
+      const rect = progWrap.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      v.currentTime = ratio * dur;
+    });
+  }
+
+  const likeBtn = $("postViewerLikeBtn");
+  if (likeBtn && !likeBtn._bound) {
+    likeBtn._bound = true;
+    likeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleActivePostLike(false);
+    });
+  }
+
+  const commentBtn = $("postViewerCommentBtn");
+  if (commentBtn && !commentBtn._bound) {
+    commentBtn._bound = true;
+    commentBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openPostCommentsSheet();
+    });
+  }
+
+  const cCloseBtn = $("postCommentsCloseBtn");
+  const cBackdrop = $("postCommentsBackdrop");
+  if (cCloseBtn && !cCloseBtn._bound) {
+    cCloseBtn._bound = true;
+    cCloseBtn.addEventListener("click", closePostCommentsSheet);
+  }
+  if (cBackdrop && !cBackdrop._bound) {
+    cBackdrop._bound = true;
+    cBackdrop.addEventListener("click", closePostCommentsSheet);
+  }
+
+  const cForm = $("postCommentForm");
+  if (cForm && !cForm._bound) {
+    cForm._bound = true;
+    cForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const post = getActivePostItem();
+      if (!post?.id || !currentProfile?.id) return;
+      const inputEl = $("postCommentInput");
+      const sendBtn = $("postCommentSendBtn");
+      const content = String(inputEl?.value || "").trim();
+      if (!content) return;
+
+      const isId = getAppLang() === "id";
+      if (sendBtn) sendBtn.disabled = true;
+      try {
+        const res = await callFunction("posts-api", {
+          action: "add_comment",
+          profileId: currentProfile.id,
+          postId: post.id,
+          authorName: currentProfile.display_name || currentProfile.id || "User",
+          authorAvatar: currentProfile.avatar_url || null,
+          content
+        });
+        if (res?.success) {
+          if (inputEl) inputEl.value = "";
+          post.commentsCount = Number(res.commentsCount || (Number(post.commentsCount || 0) + 1));
+          if ($("postViewerCommentCount")) $("postViewerCommentCount").textContent = String(post.commentsCount);
+          if ($("postCommentsTitle")) {
+            $("postCommentsTitle").textContent = isId
+              ? `Komentar (${post.commentsCount})`
+              : `Comments (${post.commentsCount})`;
+          }
+          const listRes = await callFunction("posts-api", {
+            action: "list_comments",
+            postId: post.id,
+            profileId: currentProfile.id
+          });
+          if (Array.isArray(listRes?.comments)) {
+            renderPostCommentsList(listRes.comments);
+            const listEl = $("postCommentsList");
+            if (listEl) listEl.scrollTop = listEl.scrollHeight;
+          }
+        }
+      } catch (err) {
+        showPostError("Gagal mengirim komentar.", "Could not send the comment.", err);
+      }
+      if (sendBtn) sendBtn.disabled = false;
+    });
+  }
+})();
