@@ -2304,6 +2304,7 @@ async function enterHubWithProfile(profile, noticeText = "") {
   setHomeStatus(noticeText);
   showScreen("hubScreen");
   connectAppPresenceChannel();
+  offerPushNotifications();
 }
 
 async function loginWithProfileCredentials(rawId, rawPassword) {
@@ -3302,6 +3303,7 @@ async function restoreSessionOnLoad() {
     updateActiveChatBannerUI();
     showScreen("hubScreen");
     connectAppPresenceChannel();
+    offerPushNotifications();
     const repCount = Number(profile.report_count) || 0;
     if ((profile.moderation_status === "warned" || repCount >= 3)) {
       const ackKey = `stranger_warned_ack_${profile.id}`;
@@ -15158,6 +15160,7 @@ async function handleChatBackToHub() {
 
   showScreen("hubScreen");
   connectAppPresenceChannel();
+  offerPushNotifications();
 }
 
 // =========================
@@ -16544,6 +16547,34 @@ async function getCurrentKeySubscription(reg) {
   await callFriendsApi("delete_push_subscription", { endpoint: subscription.endpoint }).catch(() => {});
   await subscription.unsubscribe().catch(() => {});
   return null;
+}
+
+const PUSH_OFFER_KEY = "stranger_push_offer_v1";
+
+// Tawarkan sekali saja per HP; izin tetap harus disetujui pengguna sendiri
+function offerPushNotifications() {
+  setTimeout(async () => {
+    try {
+      if (!currentProfile?.id || !isPushSupported()) return;
+      if (Notification.permission !== "default" || localStorage.getItem(PUSH_OFFER_KEY)) return;
+      if ($("appModal")?.hidden === false || !$("hubScreen")?.classList.contains("active")) return;
+      localStorage.setItem(PUSH_OFFER_KEY, "1");
+      const isId = getAppLang() === "id";
+      const accepted = await showModal(
+        isId ? "Aktifkan Notifikasi?" : "Turn On Notifications?",
+        isId ? "<p>Dapatkan pemberitahuan pesan baru di HP, juga saat aplikasi ditutup.</p>" : "<p>Get new message alerts on your phone, even when the app is closed.</p>",
+        [
+          { label: isId ? "Nanti" : "Later", value: false },
+          { label: isId ? "Aktifkan" : "Turn On", value: true, className: "primary" }
+        ]
+      );
+      if (!accepted) return;
+      await enablePushNotifications();
+      callFriendsApi("send_test_push", {}).catch(() => {});
+    } catch (err) {
+      console.warn("Push offer skipped:", err.message);
+    }
+  }, 4000);
 }
 
 async function enablePushNotifications() {
