@@ -1,11 +1,12 @@
-const CACHE_NAME = "stranger-v3";
+const CACHE_NAME = "stranger-v4";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./manifest.json",
   "./icon-192.png",
-  "./icon-512.png"
+  "./icon-512.png",
+  "./badge-96.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -80,7 +81,7 @@ self.addEventListener("push", (event) => {
   const options = {
     body: payload.body,
     icon: "./icon-192.png",
-    badge: "./icon-192.png",
+    badge: "./badge-96.png",
     tag: payload.tag || "stranger-general",
     renotify: true,
     vibrate: [120, 60, 120],
