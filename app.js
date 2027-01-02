@@ -16493,7 +16493,7 @@ syncSendButtonMode();
 setupMessageReactions();
 restoreSessionOnLoad();
 
-const STRANGER_VAPID_PUBLIC_KEY = "BFmrzv00z6_gJ8EJdQCL3Ckn6EHYuK5Lbf9wqlLanARzflXdkt3OIMLDtC-WsdT5yiErScMT6a1zAmACLjegDV8";
+const STRANGER_VAPID_PUBLIC_KEY = "BIoSycYZRtL1gMvFfYipA48Ominp96Udas-CwEY5JYYK2jtJifpDjhch3yEMcdINA2Yt8YmsNH0Uzm5xG3_5JWs";
 const PUSH_PREF_KEY = "stranger_push_enabled_v1";
 
 function urlBase64ToUint8Array(base64String) {
@@ -16533,6 +16533,19 @@ async function getReadyServiceWorker() {
   return reg;
 }
 
+// Pendaftaran yang dibuat dengan kunci lama tidak bisa menerima notifikasi: buang
+async function getCurrentKeySubscription(reg) {
+  const subscription = await reg.pushManager.getSubscription();
+  const usedKey = subscription?.options?.applicationServerKey;
+  if (!usedKey) return subscription;
+  const used = new Uint8Array(usedKey);
+  const wanted = urlBase64ToUint8Array(STRANGER_VAPID_PUBLIC_KEY);
+  if (used.length === wanted.length && used.every((byte, i) => byte === wanted[i])) return subscription;
+  await callFriendsApi("delete_push_subscription", { endpoint: subscription.endpoint }).catch(() => {});
+  await subscription.unsubscribe().catch(() => {});
+  return null;
+}
+
 async function enablePushNotifications() {
   if (!isPushSupported()) throw new Error(t("push_unsupported_device"));
   const permission = await Notification.requestPermission();
@@ -16542,7 +16555,7 @@ async function enablePushNotifications() {
   const reg = await getReadyServiceWorker();
   if (!reg) throw new Error((getAppLang() === "id" ? "Layanan latar belakang tidak tersedia" : "Service worker unavailable"));
 
-  let subscription = await reg.pushManager.getSubscription();
+  let subscription = await getCurrentKeySubscription(reg);
   if (!subscription) {
     subscription = await reg.pushManager.subscribe({
       userVisibleOnly: true,
@@ -16577,7 +16590,7 @@ async function syncExistingPushSubscription() {
   try {
     const reg = await getReadyServiceWorker();
     if (!reg) return;
-    let subscription = await reg.pushManager.getSubscription();
+    let subscription = await getCurrentKeySubscription(reg);
     if (!subscription) {
       subscription = await reg.pushManager.subscribe({
         userVisibleOnly: true,
