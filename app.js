@@ -777,6 +777,7 @@ function showIncomingMessageToast({ title, preview, mode, chatId, senderId, crea
   }, 1200);
 
   playNotificationChime();
+  try { navigator.vibrate?.(100); } catch {}
   const staleToast = $("incomingMsgToast");
   if (staleToast) staleToast.hidden = true;
 }
@@ -825,6 +826,34 @@ function sendUserInboxPing(targetIds, payload) {
   });
 }
 
+let inboxSyncTimer = null;
+const pendingInboxEventGroups = new Set();
+
+function requestInboxSync(eventGroupId) {
+  if (eventGroupId) pendingInboxEventGroups.add(eventGroupId);
+  if (inboxSyncTimer) return;
+  inboxSyncTimer = setTimeout(async () => {
+    inboxSyncTimer = null;
+    const eventIds = [...pendingInboxEventGroups];
+    pendingInboxEventGroups.clear();
+    // Tunggu permintaan yang sedang jalan (datanya bisa lama), lalu ambil yang baru
+    if (inFlightOverviewPromise) await inFlightOverviewPromise.catch(() => null);
+    await refreshFriendsOverview();
+    const groups = friendsOverviewCache?.groups || [];
+    if (eventIds.some((id) => groups.some((g) => g.id === id))) playNotificationChime();
+    if (activeChatMode === "friend") loadFriendMessages();
+    if (activeChatMode === "group" && activeGroupChat?.id) {
+      const grp = groups.find((g) => g.id === activeGroupChat.id);
+      if (grp?.myStatus && (grp.myStatus === "active" || Date.now() >= rejoinStatusLockUntil)) {
+        activeGroupChat.myStatus = grp.myStatus;
+        syncGroupMembershipBar(grp.myStatus);
+      }
+      loadGroupMessages();
+      syncGroupRoomTabs();
+    }
+  }, 250);
+}
+
 function connectUserInboxChannel() {
   if (!currentProfile?.id) return;
   if (userInboxChannel) {
@@ -834,106 +863,11 @@ function connectUserInboxChannel() {
     userInboxChannel = null;
   }
   const ch = supabase.channel("user-inbox-" + currentProfile.id);
+  // Sinyal ini bisa dikirim siapa saja, jadi isinya tidak dipercaya:
+  // notifikasi, pratinjau, dan angka belum dibaca diambil dari server.
   ch.on("broadcast", { event: "new_message_ping" }, ({ payload }) => {
-    if (!payload || (payload.senderId && currentProfile?.id && String(payload.senderId) === String(currentProfile.id))) return;
-
-    if (payload.mode === "group_event") {
-      refreshFriendsOverview();
-      if (activeChatMode === "group" && activeGroupChat?.id === payload.chatId) {
-        if (payload.eventType === "kicked") {
-          activeGroupChat.myStatus = "kicked";
-          syncGroupMembershipBar("kicked");
-        } else if (payload.eventType === "rejoin_accepted") {
-          activeGroupChat.myStatus = "active";
-          syncGroupMembershipBar("active");
-          loadGroupMessages();
-        } else if (payload.eventType === "muted_changed") {
-          activeGroupChat.isMuted = Boolean(payload.isMuted);
-          syncGroupMembershipBar(activeGroupChat.myStatus || "active");
-          loadGroupMessages();
-        }
-      }
-      showIncomingMessageToast({
-        title: payload.title || payload.groupName || (getAppLang() === "id" ? "Pembaruan Grup" : "Group Update"),
-        preview: payload.preview || (getAppLang() === "id" ? "Ketuk untuk lihat" : "Tap to view"),
-        mode: "group",
-        chatId: payload.chatId,
-        senderId: payload.senderId
-      });
-      return;
-    }
-
-    const pingIsStaff = payload.mode === "group" && Boolean(payload.staffOnly);
-    const isViewingSameFriend = payload.mode === "friend" && activeChatMode === "friend" && activeFriendChat?.conversationId === payload.chatId;
-    const isViewingSameGroupRoom =
-      payload.mode === "group" &&
-      activeChatMode === "group" &&
-      activeGroupChat?.id === payload.chatId &&
-      (activeGroupRoom === "staff") === pingIsStaff;
-    if (isViewingSameFriend || isViewingSameGroupRoom) {
-      if (isViewingSameFriend) loadFriendMessages();
-      if (isViewingSameGroupRoom) loadGroupMessages();
-      return;
-    }
-
-    const nowIso = new Date().toISOString();
-    const isViewingOtherTabInSameGroup =
-      payload.mode === "group" &&
-      activeChatMode === "group" &&
-      activeGroupChat?.id === payload.chatId &&
-      !isViewingSameGroupRoom;
-
-    if (payload.mode === "group") {
-      if (pingIsStaff) {
-        incrementGroupStaffUnread(payload.chatId);
-        if (isViewingOtherTabInSameGroup) {
-          groupStaffPrefetchDoneFor.delete(payload.chatId);
-          prefetchGroupRoomMessages(payload.chatId, "staff");
-          syncGroupRoomTabs();
-  if (typeof syncGlobalMentionJumpButton === 'function') syncGlobalMentionJumpButton();
-  if (typeof closeGroupMentionPicker === 'function') closeGroupMentionPicker();
-        }
-      } else {
-        const grp = (friendsOverviewCache?.groups || []).find((g) => g.id === payload.chatId);
-        if (grp) {
-          grp.lastMessage = `${payload.senderName || "Member"}: ${payload.preview || (getAppLang() === "id" ? "Pesan baru" : "New message")}`;
-          grp.lastMessageAt = nowIso;
-          grp.lastSenderId = payload.senderId;
-          grp.unreadCount = (Number(grp.unreadCount) || 0) + 1;
-        }
-        if (isViewingOtherTabInSameGroup) {
-          groupMainReadCooldown.delete(payload.chatId);
-          if (activeGroupChat) activeGroupChat.unreadCount = (Number(activeGroupChat.unreadCount) || 0) + 1;
-          syncGroupRoomTabs();
-        }
-      }
-    } else if (payload.mode === "friend") {
-      const fr = (friendsOverviewCache?.friends || []).find((f) => f.conversationId === payload.chatId || f.id === payload.senderId);
-      if (fr) {
-        fr.lastMessage = payload.preview || (getAppLang() === "id" ? "Pesan baru" : "New message");
-        fr.lastMessageAt = nowIso;
-        fr.lastSenderId = payload.senderId;
-      }
-    }
-    updateFriendsBadgeUI();
-    if ($("hubScreen")?.classList.contains("active") && activeHubTab === "chats") {
-      renderFriendsScreenList();
-    }
-    try { navigator.vibrate?.(100); } catch {}
-    if (!pingIsStaff) refreshFriendsOverview();
-    const senderDisplay = (payload.senderName || "").trim() || payload.senderId || "Someone";
-    const title = payload.mode === "group"
-      ? `${payload.groupName || "Group"} · ${senderDisplay}`
-      : senderDisplay;
-    showIncomingMessageToast({
-      title,
-      preview: payload.preview || (getAppLang() === "id" ? "Pesan baru" : "New message"),
-      mode: payload.mode,
-      chatId: payload.chatId,
-      senderId: payload.senderId,
-      createdAt: payload.createdAt || nowIso,
-      staffOnly: pingIsStaff
-    });
+    if (!payload) return;
+    requestInboxSync(payload.mode === "group_event" ? payload.chatId : null);
   });
   userInboxChannel = ch;
   ch.subscribe((status) => {
@@ -8093,16 +8027,8 @@ async function openGroupChat(groupObj, options = {}) {
       const msgRoom = payload.is_staff_only ? "staff" : "main";
       if ((activeGroupRoom === "staff" ? "staff" : "main") === msgRoom) {
         requestChatSync("group");
-      } else if (payload.sender_id !== currentProfile?.id) {
-        if (msgRoom === "staff") {
-          incrementGroupStaffUnread(groupObj.id);
-        } else {
-          groupMainReadCooldown.delete(groupObj.id);
-          const grpOv = (friendsOverviewCache?.groups || []).find((g) => g.id === groupObj.id);
-          if (grpOv) grpOv.unreadCount = (Number(grpOv.unreadCount) || 0) + 1;
-          if (activeGroupChat) activeGroupChat.unreadCount = (Number(activeGroupChat.unreadCount) || 0) + 1;
-        }
-        syncGroupRoomTabs();
+      } else {
+        requestInboxSync(null);
       }
     })
     .on("broadcast", { event: "group_reaction" }, () => {
@@ -13509,6 +13435,26 @@ async function refreshFriendsOverview() {
           const key = "g:" + g.id;
           const ts = Date.parse(g.lastMessageAt || 0) || 0;
           nextTimestamps.set(key, ts);
+          const staffKey = "s:" + g.id;
+          const staffTs = Date.parse(g.lastStaffMessageAt || 0) || 0;
+          nextTimestamps.set(staffKey, staffTs);
+          const viewingStaffRoom = activeChatMode === "group" && activeGroupChat?.id === g.id && activeGroupRoom === "staff";
+          if (!isInitial && knownChatTimestamps.has(staffKey) && staffTs > knownChatTimestamps.get(staffKey) &&
+              g.lastStaffSenderId !== currentProfile?.id && !viewingStaffRoom) {
+            showIncomingMessageToast({
+              title: g.name || "Group",
+              preview: getAppLang() === "id" ? "Pesan baru" : "New message",
+              mode: "group",
+              chatId: g.id,
+              senderId: g.lastStaffSenderId,
+              createdAt: g.lastStaffMessageAt || "",
+              staffOnly: true
+            });
+            if (activeChatMode === "group" && activeGroupChat?.id === g.id) {
+              groupStaffPrefetchDoneFor.delete(g.id);
+              prefetchGroupRoomMessages(g.id, "staff");
+            }
+          }
           if (!isInitial && ts > (knownChatTimestamps.get(key) || 0) && isGroupUnread(g)) {
             const senderMem = (g.members || []).find((m) => m.id === g.lastSenderId);
             let senderLabel = (senderMem?.display_name || "").trim();
