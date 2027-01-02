@@ -3426,6 +3426,22 @@ let noticeTimer = null;
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const SUPABASE_MEDIA_BUCKET = "stranger-media";
 
+// Unggah hanya dengan izin dari server, setelah login diperiksa
+async function uploadMediaFile(path, file, contentType) {
+  try {
+    const grant = await callFunction("upload-url", {
+      profileId: currentProfile?.id || "",
+      passwordHash: globalPasswordHash(),
+      path
+    });
+    return await supabase.storage
+      .from(SUPABASE_MEDIA_BUCKET)
+      .uploadToSignedUrl(path, grant.token, file, { contentType, cacheControl: "3600" });
+  } catch (error) {
+    return { error };
+  }
+}
+
 async function uploadVideoToStorage(file, folder = "videos") {
   if (!file) throw new Error(getAppLang() === "id" ? "Belum ada video dipilih." : "No video selected.");
   if (file.size > MAX_VIDEO_BYTES) {
@@ -3438,13 +3454,7 @@ async function uploadVideoToStorage(file, folder = "videos") {
   const rand = Math.random().toString(36).slice(2, 8);
   const objectPath = `${folder}/${owner}/${Date.now()}-${rand}.${ext}`;
 
-  const { error } = await supabase.storage
-    .from(SUPABASE_MEDIA_BUCKET)
-    .upload(objectPath, file, {
-      contentType: file.type || "video/mp4",
-      upsert: false,
-      cacheControl: "3600"
-    });
+  const { error } = await uploadMediaFile(objectPath, file, file.type || "video/mp4");
 
   if (error) {
     const msg = String(error.message || "").toLowerCase();
@@ -19929,12 +19939,7 @@ function openCreatePostModal() {
 
       const thumbBlob = await captureVideoThumbnailBlob(selectedFile, 0.5);
 
-      const { error: uploadErr } = await supabase.storage
-        .from(SUPABASE_MEDIA_BUCKET)
-        .upload(storagePath, selectedFile, {
-          contentType: selectedFile.type || "video/mp4",
-          upsert: false
-        });
+      const { error: uploadErr } = await uploadMediaFile(storagePath, selectedFile, selectedFile.type || "video/mp4");
       if (uploadErr) throw uploadErr;
 
       const { data: pubData } = supabase.storage
@@ -19947,9 +19952,7 @@ function openCreatePostModal() {
       let thumbnailPath = null;
       if (thumbBlob) {
         const tPath = `posts/${currentProfile.id}/${randId}-thumb.jpg`;
-        const { error: tErr } = await supabase.storage
-          .from(SUPABASE_MEDIA_BUCKET)
-          .upload(tPath, thumbBlob, { contentType: "image/jpeg", upsert: false });
+        const { error: tErr } = await uploadMediaFile(tPath, thumbBlob, "image/jpeg");
         if (!tErr) {
           const { data: tPub } = supabase.storage.from(SUPABASE_MEDIA_BUCKET).getPublicUrl(tPath);
           if (tPub?.publicUrl) {
