@@ -7885,6 +7885,22 @@ async function prefetchGroupRoomMessages(groupId, room) {
   } catch (_) {}
 }
 
+const chatSyncTimers = new Map();
+
+function requestChatSync(mode) {
+  if (chatSyncTimers.has(mode)) return;
+  chatSyncTimers.set(mode, setTimeout(async () => {
+    chatSyncTimers.delete(mode);
+    if (mode === "friend") {
+      await loadFriendMessages();
+      updateFriendsBadgeUI();
+    } else {
+      await loadGroupMessages();
+      if (typeof syncGlobalMentionJumpButton === "function") syncGlobalMentionJumpButton();
+    }
+  }, 150));
+}
+
 async function loadGroupMessages() {
   if (activeChatMode !== "group" || !activeGroupChat?.id) return;
   const groupId = activeGroupChat.id;
@@ -8070,30 +8086,13 @@ async function openGroupChat(groupObj, options = {}) {
 
   groupChannel = supabase
     .channel("friend-group-" + groupObj.id)
+    // Isi siaran tidak dipercaya (bisa dipalsukan): hanya sinyal untuk
+    // mengambil data asli dari server.
     .on("broadcast", { event: "group_message" }, ({ payload }) => {
-      if (activeChatMode !== "group" || !payload?.id) return;
-      if (getFriendHiddenMessagesSet().has(payload.id)) return;
-      if (payload.sender_id && isUserBlocked(payload.sender_id)) return;
-      let replyObj = payload.reply || null;
-      if (!replyObj && payload.reply_to_id) {
-        const target = messageCache.get(payload.reply_to_id);
-        replyObj = target
-          ? { id: target.id, content: target.content, message_type: target.message_type || "text", sender_name: target.sender_name || "", isMine: target.sender_id === currentProfile.id || Boolean(target.isMine) }
-          : { id: payload.reply_to_id, content: "Original message unavailable", message_type: "text", isMine: false };
-      }
+      if (activeChatMode !== "group" || !payload) return;
       const msgRoom = payload.is_staff_only ? "staff" : "main";
-      const msgCacheKey = getGroupRoomCacheKey(groupObj.id, msgRoom);
-      const cached = groupChatMemoryCache.get(msgCacheKey) || [];
-      if (!cached.some((m) => m.id === payload.id)) {
-        cached.push(payload);
-        groupChatMemoryCache.set(msgCacheKey, cached.slice(-40));
-      }
       if ((activeGroupRoom === "staff" ? "staff" : "main") === msgRoom) {
-        addMessage({ ...payload, reply: replyObj, isMine: payload.sender_id === currentProfile.id });
-        if (typeof syncGlobalMentionJumpButton === "function") syncGlobalMentionJumpButton();
-        if (msgRoom === "main") {
-          markGroupConversationRead(groupObj.id, payload.created_at, payload.sender_id === currentProfile.id);
-        }
+        requestChatSync("group");
       } else if (payload.sender_id !== currentProfile?.id) {
         if (msgRoom === "staff") {
           incrementGroupStaffUnread(groupObj.id);
@@ -8106,17 +8105,16 @@ async function openGroupChat(groupObj, options = {}) {
         syncGroupRoomTabs();
       }
     })
-    .on("broadcast", { event: "group_reaction" }, ({ payload }) => {
-      if (activeChatMode !== "group" || !payload?.messageId || !payload?.userId) return;
-      applyGlobalReactionUpdate(payload.messageId, payload.userId, payload.reaction || null);
+    .on("broadcast", { event: "group_reaction" }, () => {
+      if (activeChatMode === "group") requestChatSync("group");
     })
-    .on("broadcast", { event: "group_delete" }, ({ payload }) => {
-      if (activeChatMode !== "group" || !payload?.messageId) return;
-      removeMessageElementFromDom(payload.messageId);
+    .on("broadcast", { event: "group_delete" }, () => {
+      if (activeChatMode === "group") requestChatSync("group");
     })
     .on("broadcast", { event: "group_typing" }, ({ payload }) => {
       if (activeChatMode !== "group" || !payload || payload.senderId === currentProfile?.id) return;
-      showRemoteTyping(Boolean(payload.isTyping), payload.senderName || "");
+      const typer = (activeGroupChat?.members || []).find((m) => m.id === payload.senderId);
+      showRemoteTyping(Boolean(payload.isTyping), typer?.display_name || "");
     })
     .subscribe((status) => {
       groupRealtimeReady = status === "SUBSCRIBED";
@@ -14745,37 +14743,16 @@ async function openFriendChat(friendObj) {
       if (dot) dot.classList.toggle("is-offline", !isOnline);
       if (ind) ind.classList.toggle("is-offline", !isOnline);
     })
-    .on("broadcast", { event: "friend_message" }, ({ payload }) => {
-      if (activeChatMode !== "friend" || !payload?.id) return;
-      let replyObj = payload.reply || null;
-      if (!replyObj && payload.reply_to_id) {
-        const target = messageCache.get(payload.reply_to_id);
-        replyObj = target
-          ? { id: target.id, content: target.content, message_type: target.message_type || "text", sender_name: target.sender_name || "", isMine: target.sender_id === currentProfile.id || Boolean(target.isMine) }
-          : { id: payload.reply_to_id, content: "Original message unavailable", message_type: "text", isMine: false };
-      }
-      addMessage({
-        ...payload,
-        reply: replyObj,
-        message_type: payload.message_type || "text",
-        isMine: payload.sender_id === currentProfile.id
-      });
-      if (activeFriendChat?.conversationId) {
-        markFriendConversationRead(
-          activeFriendChat.conversationId,
-          payload.created_at || null,
-          payload.sender_id === currentProfile.id
-        );
-        updateFriendsBadgeUI();
-      }
+    // Isi siaran tidak dipercaya (bisa dipalsukan): hanya sinyal untuk
+    // mengambil data asli dari server.
+    .on("broadcast", { event: "friend_message" }, () => {
+      if (activeChatMode === "friend") requestChatSync("friend");
     })
-    .on("broadcast", { event: "friend_reaction" }, ({ payload }) => {
-      if (activeChatMode !== "friend" || !payload?.messageId || !payload?.userId) return;
-      applyGlobalReactionUpdate(payload.messageId, payload.userId, payload.reaction || null);
+    .on("broadcast", { event: "friend_reaction" }, () => {
+      if (activeChatMode === "friend") requestChatSync("friend");
     })
-    .on("broadcast", { event: "friend_delete" }, ({ payload }) => {
-      if (activeChatMode !== "friend" || !payload?.messageId) return;
-      removeMessageElementFromDom(payload.messageId);
+    .on("broadcast", { event: "friend_delete" }, () => {
+      if (activeChatMode === "friend") requestChatSync("friend");
     })
     .on("broadcast", { event: "friend_typing" }, ({ payload }) => {
       if (activeChatMode !== "friend" || !payload || payload.senderId === currentProfile?.id) return;
